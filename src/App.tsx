@@ -38,17 +38,63 @@ const aboutPieces: AboutPiece[] = [
   },
 ]
 
+type ProjectItem = {
+  id: string
+  title: string
+  tag: string
+  description: string
+  stack: string[]
+  href?: string
+}
+
+const projects: ProjectItem[] = [
+  {
+    id: 'koi-pond',
+    title: 'sunlit koi pond',
+    tag: 'webgl · canvas 2d',
+    description:
+      'an interactive top-down pond with custom caustic shaders, steering-behavior koi, and scroll-driven world transitions.',
+    stack: ['TypeScript', 'WebGL', 'Canvas 2D', 'React'],
+  },
+  {
+    id: 'project-two',
+    title: 'spores & shaders',
+    tag: 'creative coding',
+    description:
+      'a placeholder slot for your next favorite build — swap in a project title, short story, and live link.',
+    stack: ['GLSL', 'Motion', 'Web Audio'],
+  },
+  {
+    id: 'project-three',
+    title: 'nightwatch tools',
+    tag: 'developer tooling',
+    description:
+      'clean utilities and small experiments built to make everyday engineering workflows a little calmer.',
+    stack: ['Node', 'TypeScript', 'CLI'],
+  },
+  {
+    id: 'project-four',
+    title: 'field notes',
+    tag: 'side project',
+    description:
+      'an evolving collection of prototypes, sketches, and weekend rabbit holes worth sharing.',
+    stack: ['React', 'CSS', 'Vite'],
+  },
+]
+
 export default function App() {
   const pond = useRef<HTMLElement>(null)
+  const projectsSection = useRef<HTMLElement>(null)
   const water = useRef<HTMLCanvasElement>(null)
   const surface = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
   const greeting = useRef<HTMLHeadingElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const dropPeas = useRef<((point: Point) => void) | null>(null)
-  const setSceneProgress = useRef<((value: number) => void) | null>(null)
+  const setSceneProgress = useRef<((meadow: number, night: number) => void) | null>(null)
   const [menu, setMenu] = useState<Point | null>(null)
   const [scrollProgress, setScrollProgress] = useState(0)
+  const [nightProgress, setNightProgress] = useState(0)
   const [visiblePieces, setVisiblePieces] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
@@ -66,11 +112,22 @@ export default function App() {
 
   useEffect(() => {
     function updateScroll() {
-      const transitionDistance = Math.max(window.innerHeight * 0.95, 420)
-      const progress = Math.max(0, Math.min(1, window.scrollY / transitionDistance))
-      setSceneProgress.current?.(progress)
-      setScrollProgress(progress)
-      if (progress >= 0.55) setMenu(null)
+      const vh = window.innerHeight || 800
+      const transitionDistance = Math.max(vh * 0.95, 420)
+      const meadow = Math.max(0, Math.min(1, window.scrollY / transitionDistance))
+
+      let night = 0
+      if (projectsSection.current) {
+        const top = projectsSection.current.getBoundingClientRect().top
+        const start = vh * 1.3
+        const end = vh * 0.3
+        night = Math.max(0, Math.min(1, (start - top) / Math.max(1, start - end)))
+      }
+
+      setSceneProgress.current?.(meadow, night)
+      setScrollProgress(meadow)
+      setNightProgress(night)
+      if (meadow >= 0.55) setMenu(null)
     }
 
     updateScroll()
@@ -160,7 +217,7 @@ export default function App() {
       <div
         className="stage"
         aria-hidden="true"
-        style={{ '--meadow': scrollProgress } as CSSProperties}
+        style={{ '--meadow': scrollProgress, '--night': nightProgress } as CSSProperties}
       >
         <canvas className="pond-layer" ref={water} />
         <canvas className="pond-layer" ref={surface} />
@@ -188,6 +245,50 @@ export default function App() {
             <p>{piece.body}</p>
           </article>
         ))}
+      </section>
+
+      <section ref={projectsSection} className="projects" aria-label="Projects">
+        <header
+          data-piece-id="projects-header"
+          className={`projects-header${visiblePieces['projects-header'] ? ' is-visible' : ''}`}
+        >
+          <span className="projects-label">after sundown · projects</span>
+          <h2>things i&apos;ve built in the dark ages.</h2>
+          <p>when the sun goes out, the mushrooms wake up. here are a few things i&apos;ve been tinkering on.</p>
+        </header>
+
+        <div className="project-grid">
+          {projects.map(project => {
+            const cardBody = (
+              <>
+                <span className="project-tag">{project.tag}</span>
+                <h3>{project.title}</h3>
+                <p>{project.description}</p>
+                <ul className="project-stack">
+                  {project.stack.map(item => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </>
+            )
+
+            return (
+              <article
+                key={project.id}
+                data-piece-id={project.id}
+                className={`project-card${visiblePieces[project.id] ? ' is-visible' : ''}`}
+              >
+                {project.href ? (
+                  <a className="project-link" href={project.href} target="_blank" rel="noreferrer">
+                    {cardBody}
+                  </a>
+                ) : (
+                  cardBody
+                )}
+              </article>
+            )
+          })}
+        </div>
       </section>
 
       {menu && (

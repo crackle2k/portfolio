@@ -1,4 +1,5 @@
 import { createFishSchool, keepPeaReachable, paintPads, type Greeting, type Pea, type Point } from './inhabitants'
+import { paintDarkAges } from './darkAges'
 import { paintMeadow, paintSun } from './meadow'
 import { createWater, rippleCount } from './water'
 
@@ -104,6 +105,7 @@ export function startPond(
   let lastRipple: Ripple | undefined
   let pointer: Point | undefined
   let progress = 0
+  let night = 0
 
   function draw(timestamp: number) {
     if (!ctx || !overlayCtx) return
@@ -125,7 +127,7 @@ export function startPond(
       rippleUniforms[index * 3 + 2] = ripple ? seconds - ripple.started : 12
     }
 
-    water?.draw(seconds, rippleUniforms, progress)
+    water?.draw(seconds, rippleUniforms, progress, night)
     ctx.clearRect(0, 0, width, height)
     overlayCtx.clearRect(0, 0, width, height)
 
@@ -144,8 +146,9 @@ export function startPond(
       ctx.restore()
     }
 
-    paintMeadow(ctx, width, height, seconds, progress, pointer, moving)
-    paintSun(ctx, width, height, seconds, progress, moving)
+    paintMeadow(ctx, width, height, seconds, progress, night, pointer, moving)
+    paintDarkAges(ctx, width, height, seconds, night, moving)
+    paintSun(ctx, width, height, seconds, progress, night, moving)
 
     peas = peas.filter(pea => !pea.eaten)
     if (moving || peas.length) frame = requestAnimationFrame(draw)
@@ -307,10 +310,12 @@ export function startPond(
     water?.dispose()
   }
 
-  function setProgress(value: number) {
-    const next = Math.max(0, Math.min(1, value))
-    if (next === progress) return
-    progress = next
+  function setProgress(meadowValue: number, nightValue = 0) {
+    const nextMeadow = Math.max(0, Math.min(1, meadowValue))
+    const nextNight = Math.max(0, Math.min(1, nightValue))
+    if (nextMeadow === progress && nextNight === night) return
+    progress = nextMeadow
+    night = nextNight
     if (reducedMotion.matches) redraw()
   }
 

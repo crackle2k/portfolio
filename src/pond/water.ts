@@ -14,6 +14,7 @@ const fragmentSource = `
   uniform vec2 u_resolution;
   uniform float u_time;
   uniform float u_meadow;
+  uniform float u_night;
   uniform vec3 u_ripples[${rippleCount}];
 
   vec2 hash(vec2 cell) {
@@ -91,6 +92,20 @@ const fragmentSource = `
     meadow = mix(meadow, meadowSky, sunGlow * 0.48);
     color = mix(color, meadow, u_meadow);
 
+    // PvZ Dark Ages nightfall + solar explosion flash
+    float mist = sin(position.x * 3.5 + u_time * 0.22) * cos(position.y * 4.5 - u_time * 0.16) * 0.5 + 0.5;
+    vec3 nightSky = vec3(0.075, 0.065, 0.155);
+    vec3 nightTurf = vec3(0.11, 0.155, 0.125);
+    vec3 nightFog = vec3(0.20, 0.175, 0.31);
+    vec3 darkAges = mix(nightTurf, nightSky, smoothstep(0.15, 0.92, uv.y));
+    darkAges = mix(darkAges, nightFog, mist * 0.32 * (1.0 - uv.y * 0.55));
+    color = mix(color, darkAges, smoothstep(0.15, 0.78, u_night));
+
+    // Brief golden-white flash as the top-left sun explodes
+    float blast = exp(-pow((u_night - 0.30) / 0.11, 2.0));
+    float blastCore = exp(-length((uv - vec2(0.08, 0.92)) * aspect) * 1.4);
+    color += vec3(1.0, 0.92, 0.68) * blast * (0.28 + 0.55 * blastCore);
+
     color += (hash(gl_FragCoord.xy).x - 0.5) * 0.012;
     gl_FragColor = vec4(color, 1.0);
   }
@@ -140,6 +155,7 @@ export function createWater(canvas: HTMLCanvasElement) {
   const resolution = gl.getUniformLocation(program, 'u_resolution')
   const time = gl.getUniformLocation(program, 'u_time')
   const meadowLocation = gl.getUniformLocation(program, 'u_meadow')
+  const nightLocation = gl.getUniformLocation(program, 'u_night')
   const ripples = gl.getUniformLocation(program, 'u_ripples[0]')
 
   return {
@@ -150,9 +166,10 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.uniform2f(resolution, canvas.width, canvas.height)
     },
-    draw(seconds: number, waves: Float32Array, meadow: number) {
+    draw(seconds: number, waves: Float32Array, meadow: number, night: number) {
       gl.uniform1f(time, seconds)
       gl.uniform1f(meadowLocation, meadow)
+      gl.uniform1f(nightLocation, night)
       gl.uniform3fv(ripples, waves)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
