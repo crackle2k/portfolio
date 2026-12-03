@@ -1,17 +1,4 @@
-import type { Point } from './inhabitants'
-
 const turn = Math.PI * 2
-
-type GrassBlade = {
-  x: number
-  y: number
-  height: number
-  width: number
-  lean: number
-  phase: number
-  colorIndex: number
-  threshold: number
-}
 
 type Wildflower = {
   x: number
@@ -23,9 +10,6 @@ type Wildflower = {
   centerColor: string
   threshold: number
 }
-
-const grassPalette = ['#4f6f31', '#60823a', '#739744', '#89ad52', '#a2c262', '#bfd477']
-const nightGrassPalette = ['#1b271e', '#223125', '#293b2d', '#314636', '#3a523f', '#445e49']
 
 type Ember = {
   angle: number
@@ -46,30 +30,6 @@ const embers: Ember[] = Array.from({ length: 44 }, (_, i) => ({
 function pseudoRandom(seed: number) {
   const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453123
   return value - Math.floor(value)
-}
-
-function buildBlades(count: number): GrassBlade[] {
-  const blades: GrassBlade[] = []
-  for (let i = 0; i < count; i++) {
-    const x = pseudoRandom(i * 3 + 1)
-    const y = pseudoRandom(i * 3 + 2)
-    // Keep the immediate top-left sun sky clear of tall blades so the sun shines cleanly
-    const sunDist = Math.hypot(x - 0.08, y - 0.1)
-    if (sunDist < 0.12) continue
-
-    blades.push({
-      x,
-      y,
-      height: 18 + pseudoRandom(i * 5 + 3) * 26,
-      width: 1.6 + pseudoRandom(i * 5 + 4) * 1.9,
-      lean: (pseudoRandom(i * 7 + 5) - 0.5) * 8,
-      phase: pseudoRandom(i * 7 + 6) * turn,
-      colorIndex: i % grassPalette.length,
-      threshold: 0.08 + pseudoRandom(i * 11 + 7) * 0.55,
-    })
-  }
-  blades.sort((a, b) => a.y - b.y)
-  return blades
 }
 
 function buildFlowers(count: number): Wildflower[] {
@@ -96,7 +56,6 @@ function buildFlowers(count: number): Wildflower[] {
   return flowers
 }
 
-const blades = buildBlades(520)
 const flowers = buildFlowers(42)
 
 function clamp01(value: number) {
@@ -106,25 +65,6 @@ function clamp01(value: number) {
 function smoothstep(edge0: number, edge1: number, value: number) {
   const t = clamp01((value - edge0) / (edge1 - edge0))
   return t * t * (3 - 2 * t)
-}
-
-function parseHex(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
-const dayGrassRgb = grassPalette.map(parseHex)
-const nightGrassRgb = nightGrassPalette.map(parseHex)
-
-function getBladeColor(index: number, nightMix: number) {
-  if (nightMix <= 0.005) return grassPalette[index]
-  if (nightMix >= 0.995) return nightGrassPalette[index]
-  const [r1, g1, b1] = dayGrassRgb[index]
-  const [r2, g2, b2] = nightGrassRgb[index]
-  const r = Math.round(r1 + (r2 - r1) * nightMix)
-  const g = Math.round(g1 + (g2 - g1) * nightMix)
-  const b = Math.round(b1 + (b2 - b1) * nightMix)
-  return `rgb(${r}, ${g}, ${b})`
 }
 
 export function paintSun(
@@ -254,56 +194,12 @@ export function paintMeadow(
   time: number,
   meadow: number,
   night: number,
-  pointer: Point | undefined,
   moving: boolean,
 ) {
   if (meadow <= 0.02) return
 
   const scale = Math.min(1.35, Math.max(0.75, Math.min(width, height) / 720))
-  const nightMix = smoothstep(0.2, 0.75, night)
   const dayFade = 1 - smoothstep(0.18, 0.6, night)
-  const bladeColors = grassPalette.map((_, index) => getBladeColor(index, nightMix))
-
-  // Swaying grass blades
-  for (const blade of blades) {
-    const growth = smoothstep(blade.threshold, blade.threshold + 0.32, meadow)
-    if (growth <= 0.01) continue
-
-    const baseX = blade.x * width
-    const baseY = blade.y * height
-    const bladeHeight = blade.height * scale * growth
-    const wind = moving
-      ? Math.sin(time * 1.45 + blade.x * 5.2 + blade.y * 2.1 + blade.phase) * 6.5 * scale
-      : 0
-
-    let pointerPush = 0
-    if (pointer) {
-      const dx = baseX - pointer.x
-      const dy = baseY - pointer.y
-      const dist = Math.hypot(dx, dy)
-      if (dist < 110 * scale && dist > 0.1) {
-        const force = (1 - dist / (110 * scale)) ** 2
-        pointerPush = Math.sign(dx || 1) * force * 18 * scale
-      }
-    }
-
-    const tipX = baseX + blade.lean * scale + wind + pointerPush
-    const tipY = baseY - bladeHeight
-    const ctrlX = baseX + (blade.lean * scale + wind * 0.45 + pointerPush * 0.4) * 0.5
-    const ctrlY = baseY - bladeHeight * 0.55
-    const halfBase = blade.width * scale * 0.55
-
-    ctx.save()
-    ctx.globalAlpha = Math.min(0.95, growth * 0.95)
-    ctx.beginPath()
-    ctx.moveTo(baseX - halfBase, baseY)
-    ctx.quadraticCurveTo(ctrlX - halfBase * 0.35, ctrlY, tipX, tipY)
-    ctx.quadraticCurveTo(ctrlX + halfBase * 0.35, ctrlY, baseX + halfBase, baseY)
-    ctx.closePath()
-    ctx.fillStyle = bladeColors[blade.colorIndex]
-    ctx.fill()
-    ctx.restore()
-  }
 
   // Wildflowers blooming across the daytime meadow (closing at night)
   if (dayFade > 0.01) {

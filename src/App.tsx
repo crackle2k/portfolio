@@ -221,8 +221,9 @@ export default function App() {
       >
         <canvas className="pond-layer" ref={water} />
         <canvas className="pond-layer" ref={surface} />
-        <canvas className="pond-layer pond-overlay" ref={overlay} />
       </div>
+
+      <canvas className="pond-layer pond-overlay" ref={overlay} aria-hidden="true" />
 
       <section className="hero">
         <h1 ref={greeting} style={{ opacity: Math.max(0, 1 - scrollProgress * 1.6) }}>

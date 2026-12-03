@@ -61,6 +61,8 @@ body {
 }
 
 .pond-overlay {
+  position: fixed;
+  inset: 0;
   z-index: 2;
 }
 
@@ -99,7 +101,7 @@ h1 {
 
 .about {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: clamp(6rem, 18vh, 11rem);
@@ -165,7 +167,7 @@ h1 {
 
 .projects {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   max-width: 64rem;
   margin: 0 auto;
   padding: clamp(22vh, 28vh, 36vh) clamp(1.5rem, 6vw, 4rem) clamp(16vh, 22vh, 26vh);

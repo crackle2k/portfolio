@@ -146,7 +146,7 @@ export function startPond(
       ctx.restore()
     }
 
-    paintMeadow(ctx, width, height, seconds, progress, night, pointer, moving)
+    paintMeadow(ctx, width, height, seconds, progress, night, moving)
     paintDarkAges(ctx, width, height, seconds, night, moving)
     paintSun(ctx, width, height, seconds, progress, night, moving)
 
