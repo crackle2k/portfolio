@@ -1,4 +1,7 @@
-# Hi! You've reached my Personal Portfolio.
-A modern and responsive personal portfolio built with React, designed to showcase my projects, skills, achievements, and online presence. This website serves as a central hub for everything I create, featuring clean UI components, smooth animations, and a focus on clarity and usability.
+# Dinesh's portfolio
 
-[![Star History Chart](https://api.star-history.com/svg?repos=Crackle2K/Portfolio&type=date&legend=top-left)](https://www.star-history.com/#Crackle2K/Portfolio&type=date&legend=top-left)
+The opening scene is an interactive top-down koi pond made with React, Canvas 2D, and a WebGL water shader.
+
+- `npm ci` installs dependencies.
+- `npm run dev` starts Vite.
+- `npm run build` type-checks the app and builds the static site.

@@ -1,0 +1,283 @@
+const turn = Math.PI * 2
+
+type Fish = {
+  x: number
+  y: number
+  roamX: number
+  roamY: number
+  rate: number
+  phase: number
+  size: number
+  colors: string[]
+}
+
+const fish: Fish[] = [
+  { x: 0.27, y: 0.29, roamX: 0.15, roamY: 0.13, rate: 0.24, phase: 1.0, size: 1.13, colors: ['#dd572c', '#e48446', '#a83b22'] },
+  { x: 0.73, y: 0.25, roamX: 0.15, roamY: 0.14, rate: -0.27, phase: 2.4, size: 0.84, colors: ['#d79a2d', '#e9b445', '#a56830'] },
+  { x: 0.72, y: 0.71, roamX: 0.17, roamY: 0.12, rate: 0.25, phase: 0.95, size: 1.18, colors: ['#ba492b', '#e48750', '#34332a'] },
+  { x: 0.25, y: 0.72, roamX: 0.17, roamY: 0.14, rate: -0.21, phase: 2.1, size: 0.92, colors: ['#bd4a32', '#dc6b49', '#b75633'] },
+  { x: 0.48, y: 0.84, roamX: 0.15, roamY: 0.06, rate: 0.34, phase: 3.8, size: 0.68, colors: ['#d3943e', '#f1c16a', '#bc7933'] },
+  { x: 0.71, y: 0.48, roamX: 0.20, roamY: 0.16, rate: -0.18, phase: 5.7, size: 0.74, colors: ['#777360', '#53554a', '#d97643'] },
+]
+
+function drawFish(ctx: CanvasRenderingContext2D, colors: string[], swim: number) {
+  const bend = Math.sin(swim) * 8
+  const tail = Math.sin(swim - 0.8) * 16
+  const flank = ctx.createLinearGradient(0, -13, 0, 14)
+  flank.addColorStop(0, '#c7ad79')
+  flank.addColorStop(0.28, '#f8ecc7')
+  flank.addColorStop(0.55, '#fff8e6')
+  flank.addColorStop(1, '#cdb789')
+  const fin = ctx.createLinearGradient(-10, 0, 63, 0)
+  fin.addColorStop(0, 'rgba(179, 133, 81, 0.86)')
+  fin.addColorStop(1, 'rgba(255, 242, 197, 0.74)')
+
+  ctx.fillStyle = fin
+  ctx.strokeStyle = 'rgba(121, 91, 52, 0.24)'
+  ctx.lineWidth = 0.8
+  ctx.beginPath()
+  ctx.moveTo(31, bend)
+  ctx.bezierCurveTo(43, bend - 3, 51, tail - 10, 62, tail - 13)
+  ctx.quadraticCurveTo(62, tail - 5, 54, tail)
+  ctx.quadraticCurveTo(63, tail + 5, 61, tail + 13)
+  ctx.bezierCurveTo(49, tail + 10, 43, bend + 4, 31, bend + 2)
+  ctx.fill()
+  ctx.stroke()
+
+  for (const side of [-1, 1]) {
+    const paddle = Math.sin(swim + side * 0.9) * 4
+    ctx.save()
+    ctx.scale(1, side)
+    ctx.beginPath()
+    ctx.moveTo(-17, 8)
+    ctx.bezierCurveTo(-13, 19 + paddle, 0, 27 + paddle, 10, 24 + paddle)
+    ctx.bezierCurveTo(8, 18, 4, 12, -4, 8)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  const body = new Path2D()
+  body.moveTo(-36, 0)
+  body.bezierCurveTo(-36, -10, -23, -14, -7, -13)
+  body.bezierCurveTo(13, -12, 23, bend - 6, 39, bend - 2)
+  body.quadraticCurveTo(42, bend, 39, bend + 2)
+  body.bezierCurveTo(23, bend + 7, 11, 13, -8, 13)
+  body.bezierCurveTo(-26, 13, -36, 8, -36, 0)
+
+  ctx.fillStyle = flank
+  ctx.fill(body)
+  ctx.save()
+  ctx.clip(body)
+
+  const marks = [
+    { x: -21, y: -4, width: 13, height: 9, angle: -0.29 },
+    { x: -2, y: 6, width: 12, height: 8, angle: 0.3 },
+    { x: 19, y: bend * 0.55 - 4, width: 12, height: 7, angle: -0.17 },
+  ]
+  marks.forEach(({ x, y, width, height, angle }, index) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    ctx.scale(width, height)
+    ctx.beginPath()
+    ctx.moveTo(-1.0, -0.12)
+    ctx.bezierCurveTo(-1.05, -0.64, -0.67, -0.9, -0.32, -0.73)
+    ctx.bezierCurveTo(0.15, -1.1, 1.1, -0.7, 0.89, -0.16)
+    ctx.bezierCurveTo(1.26, 0.22, 0.46, 0.96, 0.07, 0.73)
+    ctx.bezierCurveTo(-0.43, 1.11, -1.12, 0.59, -1.0, -0.12)
+    ctx.fillStyle = colors[index]
+    ctx.globalAlpha = 0.91
+    ctx.fill()
+    ctx.restore()
+  })
+
+  ctx.strokeStyle = 'rgba(255, 252, 224, 0.30)'
+  ctx.lineWidth = 0.85
+  for (let row = -2; row <= 2; row++) {
+    for (let column = 0; column < 8; column++) {
+      const x = -17 + column * 6 + (row % 2) * 3
+      const y = row * 4 + Math.max(x, 0) * bend / 39
+      ctx.beginPath()
+      ctx.arc(x, y, 3.5, -0.65, 0.66)
+      ctx.stroke()
+    }
+  }
+  ctx.beginPath()
+  ctx.moveTo(-12, -2)
+  ctx.bezierCurveTo(2, -3, 21, bend * 0.65 - 2, 31, bend - 1.5)
+  ctx.strokeStyle = 'rgba(255, 250, 219, 0.65)'
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.strokeStyle = 'rgba(112, 83, 50, 0.27)'
+  ctx.lineWidth = 0.75
+  ctx.stroke(body)
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = '#40392a'
+    ctx.beginPath()
+    ctx.ellipse(-28, side * 7, 1.65, 1.3, side * 0.3, 0, turn)
+    ctx.fill()
+    ctx.fillStyle = '#fff6dc'
+    ctx.fillRect(-29, side * 7 - 0.5, 0.75, 0.65)
+  }
+}
+
+export function paintFish(ctx: CanvasRenderingContext2D, width: number, height: number, time: number) {
+  const scale = Math.min(1.52, Math.max(0.66, Math.min(width, height) / 585))
+  fish.forEach((fish, index) => {
+    const angle = time * fish.rate + fish.phase
+    const x = (fish.x + fish.roamX * Math.cos(angle)) * width
+    const y = (fish.y + fish.roamY * Math.sin(angle) + 0.009 * Math.sin(angle * 2)) * height
+    const dx = -fish.roamX * width * Math.sin(angle) * fish.rate
+    const dy = (fish.roamY * Math.cos(angle) + 0.018 * Math.cos(angle * 2)) * height * fish.rate
+    const swim = time * 4.0 + index * 1.7
+    const direction = Math.atan2(dy, dx) + Math.PI + Math.sin(swim) * 0.042
+
+    ctx.save()
+    ctx.translate(x + 6 * scale, y + 10 * scale)
+    ctx.rotate(direction)
+    ctx.scale(scale * fish.size, scale * fish.size)
+    const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    shadow.addColorStop(0, 'rgba(101, 73, 29, 0.23)')
+    shadow.addColorStop(1, 'rgba(101, 73, 29, 0)')
+    ctx.scale(55, 18)
+    ctx.fillStyle = shadow
+    ctx.fillRect(-1, -1, 2, 2)
+    ctx.restore()
+
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(direction)
+    ctx.scale(scale * fish.size, scale * fish.size)
+    drawFish(ctx, fish.colors, swim)
+    ctx.restore()
+  })
+}
+
+// Each pad has a normalized position, radius, split angle, and color variant.
+const pads = [
+  [0.017, 0.105, 53, 1.05, 0], [0.075, 0.085, 28, 2.7, 1], [0.066, 0.181, 42, 0.48, 2],
+  [0.111, 0.145, 18, 4.2, 0], [0.116, 0.253, 13, 3.3, 1], [0.004, 0.219, 26, 2.9, 1],
+  [0.901, 0.064, 23, 2.2, 1], [0.955, 0.118, 35, 3.7, 0], [1.001, 0.185, 25, 2.0, 2],
+  [0.014, 0.845, 39, 0.5, 1], [0.071, 0.9, 29, 3.1, 0], [0.039, 0.954, 49, 1.3, 2],
+  [0.105, 0.961, 16, 4.2, 1], [0.138, 0.898, 13, 2.2, 2],
+  [0.98, 0.785, 49, 2.75, 2], [0.921, 0.845, 39, 4.6, 0], [0.979, 0.898, 31, 1.95, 1],
+  [0.873, 0.909, 23, 2.6, 2], [0.933, 0.955, 21, 0.9, 0], [0.859, 0.815, 13, 1.2, 1],
+]
+
+const leafColors = [
+  ['#a0a969', '#6e7940', '#46592e'],
+  ['#c0bc71', '#929953', '#68713d'],
+  ['#adb47a', '#7e8b54', '#526437'],
+]
+
+function leafPath() {
+  const path = new Path2D()
+  path.moveTo(0.045, 0)
+  for (let step = 0; step <= 68; step++) {
+    const angle = 0.26 + (turn - 0.44) * step / 68
+    const edge = 1 + Math.sin(angle * 5 + 0.2) * 0.033 + Math.sin(angle * 11) * 0.024
+    path.lineTo(Math.cos(angle) * edge, Math.sin(angle) * edge * 0.91)
+  }
+  path.closePath()
+  return path
+}
+
+const leaf = leafPath()
+
+function flower(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, rotation: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(rotation)
+  ctx.scale(size, size)
+  for (let tier = 0; tier < 3; tier++) {
+    const count = 8 - tier
+    const length = 1 - tier * 0.21
+    for (let petal = 0; petal < count; petal++) {
+      ctx.save()
+      ctx.rotate(petal * turn / count + tier * 0.46)
+      const color = ctx.createLinearGradient(0, 0, length, 0)
+      color.addColorStop(0, ['#a59152', '#dfc77f', '#e7bf62'][tier])
+      color.addColorStop(0.55, ['#f4eed4', '#fff6df', '#fff4cd'][tier])
+      color.addColorStop(1, '#fffdf1')
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.quadraticCurveTo(length * 0.58, -0.37, length, 0)
+      ctx.quadraticCurveTo(length * 0.76, 0.29, 0, 0)
+      ctx.fill()
+      ctx.restore()
+    }
+  }
+  ctx.fillStyle = '#d7a13e'
+  ctx.beginPath()
+  ctx.arc(0, 0, 0.17, 0, turn)
+  ctx.fill()
+  ctx.fillStyle = '#ffe4a0'
+  for (let dot = 0; dot < 7; dot++) {
+    const angle = dot * turn / 7
+    ctx.beginPath()
+    ctx.arc(Math.cos(angle) * 0.125, Math.sin(angle) * 0.125, 0.028, 0, turn)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+export function paintPads(ctx: CanvasRenderingContext2D, width: number, height: number, time: number) {
+  const scale = Math.min(1.4, Math.max(0.65, Math.min(width, height) / 630))
+  pads.forEach(([px, py, radius, rotation, variation], index) => {
+    const x = px * width + Math.sin(time * 0.48 + index) * 2.5 * scale
+    const y = py * height + Math.cos(time * 0.39 + index) * 2.5 * scale
+    const size = radius * scale
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rotation + Math.sin(time * 0.36 + index) * 0.045)
+    ctx.scale(size, size)
+
+    ctx.save()
+    ctx.translate(0.025, 0.12)
+    ctx.scale(1.04, 1.06)
+    ctx.fillStyle = 'rgba(81, 72, 26, 0.23)'
+    ctx.fill(leaf)
+    ctx.restore()
+
+    const [light, middle, dark] = leafColors[variation]
+    const color = ctx.createRadialGradient(-0.25, -0.22, 0.06, -0.07, -0.08, 1.27)
+    color.addColorStop(0, light)
+    color.addColorStop(0.58, middle)
+    color.addColorStop(1, dark)
+    ctx.fillStyle = color
+    ctx.fill(leaf)
+    ctx.lineWidth = 0.018
+    ctx.strokeStyle = 'rgba(64, 82, 37, 0.62)'
+    ctx.stroke(leaf)
+
+    ctx.save()
+    ctx.clip(leaf)
+    for (let vein = 0; vein < 13; vein++) {
+      const angle = 0.33 + vein * 0.461
+      const x = Math.cos(angle)
+      const y = Math.sin(angle) * 0.9
+      ctx.beginPath()
+      ctx.moveTo(0.035, 0)
+      ctx.quadraticCurveTo(x * 0.55 - y * 0.12, y * 0.52 + x * 0.085, x * 0.95, y * 0.95)
+      ctx.lineWidth = 0.015
+      ctx.strokeStyle = vein % 2 ? 'rgba(238, 235, 162, 0.24)' : 'rgba(60, 83, 39, 0.24)'
+      ctx.stroke()
+    }
+    ctx.restore()
+
+    ctx.beginPath()
+    ctx.arc(0.042, 0.005, 0.044, 0, turn)
+    ctx.fillStyle = light
+    ctx.fill()
+    ctx.restore()
+
+    if (index === 2 || index === 16) {
+      flower(ctx, x + size * 0.42, y - size * 0.23, size * 0.64, rotation)
+    }
+  })
+}
