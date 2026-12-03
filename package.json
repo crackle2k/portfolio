@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "homepage": "https://crackle2k.me",
+  "homepage": "https://dinesh.cc",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
