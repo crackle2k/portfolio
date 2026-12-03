@@ -1,4 +1,4 @@
-import { paintFish, paintPads } from './inhabitants'
+import { createFishSchool, paintPads, type Point } from './inhabitants'
 import { createWater, rippleCount } from './water'
 
 const turn = Math.PI * 2
@@ -49,26 +49,30 @@ function paintGlints(ctx: CanvasRenderingContext2D, width: number, height: numbe
   }
 }
 
-export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasElement) {
+export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasElement, heading: HTMLHeadingElement) {
   const ctx = surface.getContext('2d')
   if (!ctx) return
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const rippleUniforms = new Float32Array(rippleCount * 3)
   const ripples: Ripple[] = []
+  const school = createFishSchool()
   let water = createWater(waterCanvas)
-  let width = 1
-  let height = 1
+  let bounds: DOMRect
+  let greeting: { top: number; bottom: number }
   let frame = 0
   let seconds = 0
   let previousTime = performance.now()
   let lastRipple: Ripple | undefined
+  let pointer: Point | undefined
 
   function draw(timestamp: number) {
     if (!ctx) return
     const moving = !reducedMotion.matches
-    if (moving) seconds += Math.min(0.05, (timestamp - previousTime) / 1000)
+    const elapsed = moving ? Math.max(0, Math.min(0.05, (timestamp - previousTime) / 1000)) : 0
+    seconds += elapsed
     previousTime = timestamp
+    const { width, height } = bounds
 
     while (ripples.length && seconds - ripples[0].started >= rippleLife) ripples.shift()
     for (let index = 0; index < rippleCount; index++) {
@@ -81,7 +85,7 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     water?.draw(seconds, rippleUniforms)
     ctx.clearRect(0, 0, width, height)
     paintGlints(ctx, width, height, seconds)
-    paintFish(ctx, width, height, seconds)
+    school.draw(ctx, width, height, greeting, pointer, elapsed)
     paintRipples(ctx, ripples, seconds, Math.min(width, height), Boolean(water))
     paintPads(ctx, width, height, seconds)
     if (moving) frame = requestAnimationFrame(draw)
@@ -95,9 +99,12 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
 
   function resize() {
     if (!ctx) return
-    const bounds = surface.getBoundingClientRect()
-    width = Math.max(1, bounds.width)
-    height = Math.max(1, bounds.height)
+    const nextBounds = surface.getBoundingClientRect()
+    const { width, height } = nextBounds
+    if (!width || !height) return
+    bounds = nextBounds
+    const textBounds = heading.getBoundingClientRect()
+    greeting = { top: textBounds.top - bounds.top, bottom: textBounds.bottom - bounds.top }
     const scale = Math.min(window.devicePixelRatio || 1, 2, 3200 / Math.max(width, height))
     surface.width = Math.round(width * scale)
     surface.height = Math.round(height * scale)
@@ -105,14 +112,17 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     water?.resize(width, height)
     ripples.length = 0
     lastRipple = undefined
+    pointer = undefined
+    school.resetPositions()
     redraw()
   }
 
   function disturb(event: PointerEvent) {
     if (reducedMotion.matches || !event.isPrimary) return
 
-    const x = event.clientX
-    const y = event.clientY
+    const x = event.clientX - bounds.left
+    const y = event.clientY - bounds.top
+    pointer = { x, y }
     if (lastRipple && event.type !== 'pointerdown') {
       const elapsed = seconds - lastRipple.started
       if (elapsed < 0.14 || Math.hypot(x - lastRipple.x, y - lastRipple.y) < 26) return
@@ -126,7 +136,20 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
   function updateMotion() {
     ripples.length = 0
     lastRipple = undefined
+    pointer = undefined
     redraw()
+  }
+
+  function clearPointer() {
+    pointer = undefined
+  }
+
+  function endPointer(event: PointerEvent) {
+    if (event.pointerType !== 'mouse') clearPointer()
+  }
+
+  function leaveWindow(event: PointerEvent) {
+    if (!event.relatedTarget) clearPointer()
   }
 
   function loseWater(event: Event) {
@@ -142,9 +165,14 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
 
   const observer = new ResizeObserver(resize)
   observer.observe(surface)
+  observer.observe(heading)
   reducedMotion.addEventListener('change', updateMotion)
   window.addEventListener('pointermove', disturb, { passive: true })
   window.addEventListener('pointerdown', disturb, { passive: true })
+  window.addEventListener('pointerup', endPointer)
+  window.addEventListener('pointercancel', clearPointer)
+  window.addEventListener('pointerout', leaveWindow)
+  window.addEventListener('blur', clearPointer)
   waterCanvas.addEventListener('webglcontextlost', loseWater)
   waterCanvas.addEventListener('webglcontextrestored', restoreWater)
   resize()
@@ -155,6 +183,10 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     reducedMotion.removeEventListener('change', updateMotion)
     window.removeEventListener('pointermove', disturb)
     window.removeEventListener('pointerdown', disturb)
+    window.removeEventListener('pointerup', endPointer)
+    window.removeEventListener('pointercancel', clearPointer)
+    window.removeEventListener('pointerout', leaveWindow)
+    window.removeEventListener('blur', clearPointer)
     waterCanvas.removeEventListener('webglcontextlost', loseWater)
     waterCanvas.removeEventListener('webglcontextrestored', restoreWater)
     water?.dispose()

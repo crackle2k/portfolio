@@ -125,36 +125,122 @@ function drawFish(ctx: CanvasRenderingContext2D, colors: string[], swim: number)
   }
 }
 
-export function paintFish(ctx: CanvasRenderingContext2D, width: number, height: number, time: number) {
-  const scale = Math.min(1.52, Math.max(0.66, Math.min(width, height) / 585))
-  fish.forEach((fish, index) => {
-    const angle = time * fish.rate + fish.phase
-    const x = (fish.x + fish.roamX * Math.cos(angle)) * width
-    const y = (fish.y + fish.roamY * Math.sin(angle) + 0.009 * Math.sin(angle * 2)) * height
-    const dx = -fish.roamX * width * Math.sin(angle) * fish.rate
-    const dy = (fish.roamY * Math.cos(angle) + 0.018 * Math.cos(angle * 2)) * height * fish.rate
-    const swim = time * 4.0 + index * 1.7
-    const direction = Math.atan2(dy, dx) + Math.PI + Math.sin(swim) * 0.042
+export type Point = { x: number; y: number }
 
-    ctx.save()
-    ctx.translate(x + 6 * scale, y + 10 * scale)
-    ctx.rotate(direction)
-    ctx.scale(scale * fish.size, scale * fish.size)
-    const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    shadow.addColorStop(0, 'rgba(101, 73, 29, 0.23)')
-    shadow.addColorStop(1, 'rgba(101, 73, 29, 0)')
-    ctx.scale(55, 18)
-    ctx.fillStyle = shadow
-    ctx.fillRect(-1, -1, 2, 2)
-    ctx.restore()
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(direction)
-    ctx.scale(scale * fish.size, scale * fish.size)
-    drawFish(ctx, fish.colors, swim)
-    ctx.restore()
-  })
+function paintFish(
+  ctx: CanvasRenderingContext2D,
+  position: Point,
+  direction: number,
+  scale: number,
+  colors: string[],
+  swim: number,
+) {
+  ctx.save()
+  ctx.translate(position.x + 6 * scale, position.y + 10 * scale)
+  ctx.rotate(direction)
+  const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+  shadow.addColorStop(0, 'rgba(101, 73, 29, 0.23)')
+  shadow.addColorStop(1, 'rgba(101, 73, 29, 0)')
+  ctx.scale(55 * scale, 18 * scale)
+  ctx.fillStyle = shadow
+  ctx.fillRect(-1, -1, 2, 2)
+  ctx.restore()
+
+  ctx.save()
+  ctx.translate(position.x, position.y)
+  ctx.rotate(direction)
+  ctx.scale(scale, scale)
+  drawFish(ctx, colors, swim)
+  ctx.restore()
+}
+
+export function createFishSchool() {
+  const school = fish.map((fish, index) => ({
+    fish,
+    angle: fish.phase,
+    swim: index * 1.7,
+    heading: 0,
+    position: undefined as Point | undefined,
+    offset: { x: 0, y: 0 },
+  }))
+
+  return {
+    resetPositions() {
+      for (const koi of school) {
+        koi.position = undefined
+        koi.offset = { x: 0, y: 0 }
+      }
+    },
+    draw(
+      ctx: CanvasRenderingContext2D,
+      width: number,
+      height: number,
+      greeting: { top: number; bottom: number },
+      pointer: Point | undefined,
+      elapsed: number,
+    ) {
+      const clearance = 8
+      const space = Math.min(greeting.top, height - greeting.bottom)
+      for (const koi of school) {
+        const { fish, position } = koi
+        // Leave room for the entire fish, including the tail at full extension.
+        const usualScale = clamp(Math.min(width, height) / 585, 0.66, 1.52) * fish.size
+        const scale = Math.min(usualScale, (space - clearance) / 162)
+        if (scale <= 0) continue
+
+        const radius = 75 * scale
+        const below = fish.y > 0.5
+        const top = (below ? greeting.bottom + clearance : 0) + radius
+        const bottom = (below ? height : greeting.top - clearance) - radius
+        const verticalRoam = Math.min(fish.roamY * height, (bottom - top) * 0.43)
+        const centerY = clamp(fish.y * height, top + verticalRoam, bottom - verticalRoam)
+
+        const awayX = position && pointer ? position.x - pointer.x : 0
+        const awayY = position && pointer ? position.y - pointer.y : 0
+        const distance = Math.hypot(awayX, awayY)
+        const range = 86 + 35 * scale
+        const proximity = position && pointer ? 1 - clamp(distance / range, 0, 1) : 0
+        const retreat = proximity * proximity * (3 - 2 * proximity)
+        const orbitSpeed = 1 - retreat * 0.87
+        koi.angle += elapsed * fish.rate * orbitSpeed
+        koi.swim += elapsed * (4 - retreat * 1.3)
+
+        const drift = retreat * (65 + 25 * scale)
+        const goalX = awayX / Math.max(distance, 1) * drift
+        const goalY = awayY / Math.max(distance, 1) * drift
+        const easing = 1 - Math.exp(-elapsed * 2)
+        koi.offset.x += clamp((goalX - koi.offset.x) * easing, -31 * elapsed, 31 * elapsed)
+        koi.offset.y += clamp((goalY - koi.offset.y) * easing, -31 * elapsed, 31 * elapsed)
+
+        const horizontalMargin = Math.min(width * 0.27, radius * 0.7)
+        const horizontalRoam = Math.min(fish.roamX * width, width / 2 - horizontalMargin)
+        const centerX = clamp(fish.x * width, horizontalMargin + horizontalRoam, width - horizontalMargin - horizontalRoam)
+        const next = {
+          x: clamp(centerX + horizontalRoam * Math.cos(koi.angle) + koi.offset.x, horizontalMargin, width - horizontalMargin),
+          y: clamp(centerY + verticalRoam * Math.sin(koi.angle) + koi.offset.y, top, bottom),
+        }
+
+        if (!position) {
+          koi.heading = Math.atan2(verticalRoam * Math.cos(koi.angle) * fish.rate,
+            -horizontalRoam * Math.sin(koi.angle) * fish.rate)
+        } else {
+          const dx = next.x - position.x
+          const dy = next.y - position.y
+          if (Math.hypot(dx, dy) > 0.01) {
+            const turnTo = Math.atan2(dy, dx) - koi.heading
+            const shortestTurn = Math.atan2(Math.sin(turnTo), Math.cos(turnTo))
+            koi.heading += shortestTurn * (1 - Math.exp(-elapsed * 5))
+          }
+        }
+
+        koi.position = next
+        const direction = koi.heading + Math.PI + Math.sin(koi.swim) * 0.042
+        paintFish(ctx, next, direction, scale, fish.colors, koi.swim)
+      }
+    },
+  }
 }
 
 // Each pad has a normalized position, radius, split angle, and color variant.
