@@ -11,16 +11,31 @@ body {
   margin: 0;
 }
 
-.pond {
+.world {
   position: relative;
-  display: grid;
   min-height: 100vh;
   min-height: 100svh;
-  place-items: center;
+}
+
+.world:focus-visible {
+  outline: 2px solid #585c38;
+  outline-offset: -4px;
+}
+
+.stage {
+  --meadow: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   overflow: hidden;
   isolation: isolate;
-  touch-action: pinch-zoom;
-  background: radial-gradient(ellipse at 50% 44%, #fffbee 0%, #f7ecb5 50%, #e6d389 100%);
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at calc(50% - var(--meadow) * 38%) calc(44% - var(--meadow) * 30%),
+    color-mix(in srgb, #fffbee calc((1 - var(--meadow)) * 100%), #f6f1b2) 0%,
+    color-mix(in srgb, #f7ecb5 calc((1 - var(--meadow)) * 100%), #b6cd6f) 50%,
+    color-mix(in srgb, #e6d389 calc((1 - var(--meadow)) * 100%), #83a04b) 100%
+  );
 }
 
 .pond-layer {
@@ -36,8 +51,16 @@ body {
   z-index: 2;
 }
 
-h1 {
+.hero {
+  position: relative;
   z-index: 1;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+}
+
+h1 {
   max-width: 90%;
   margin: 0;
   color: #10100e;
@@ -45,11 +68,94 @@ h1 {
   letter-spacing: -0.042em;
   text-align: center;
   text-wrap: balance;
+  transition: opacity 0.1s linear;
 }
 
-.pond:focus-visible {
-  outline: 2px solid #585c38;
-  outline-offset: -4px;
+.scroll-hint {
+  position: absolute;
+  bottom: clamp(1.25rem, 4vh, 2.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  color: rgba(16, 16, 14, 0.58);
+  font: 400 0.85rem/1 'Courier New', monospace;
+  letter-spacing: 0.12em;
+  text-transform: lowercase;
+  pointer-events: none;
+}
+
+.about {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6rem, 18vh, 11rem);
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: clamp(18vh, 26vh, 32vh) clamp(1.5rem, 6vw, 4rem) clamp(18vh, 24vh, 28vh);
+}
+
+.about-piece {
+  max-width: min(32rem, 100%);
+  padding: 1.5rem 1.85rem;
+  border-radius: 18px;
+  background: rgba(255, 251, 232, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 12px 36px rgba(56, 72, 28, 0.12), inset 0 0 0 1px rgba(255, 255, 244, 0.65);
+  color: #182012;
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.about-piece.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.about-left {
+  align-self: flex-start;
+}
+
+.about-right {
+  align-self: flex-end;
+}
+
+.about-center {
+  align-self: center;
+  text-align: center;
+}
+
+.about-label {
+  display: inline-block;
+  margin-bottom: 0.55rem;
+  color: #4f642c;
+  font: 700 0.78rem/1 'Courier New', monospace;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+}
+
+.about-piece h2 {
+  margin: 0 0 0.65rem;
+  color: #131a0d;
+  font: 400 clamp(1.75rem, 3.6vw, 2.65rem)/1.05 'Instrument Serif', Georgia, serif;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.about-piece p {
+  margin: 0;
+  color: #24301b;
+  font: 400 clamp(1rem, 1.35vw, 1.15rem)/1.65 Georgia, serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-piece {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
 
 .pond-menu {
@@ -83,5 +189,5 @@ h1 {
   height: 0.875rem;
   background: #64813d;
   box-shadow: inset 3px 3px #9fb95e, inset -3px -3px #486137;
-  clip-path: polygon(28% 0, 72% 0, 72% 14%, 86% 14%, 86% 28%, 100% 28%, 100% 72%, 86% 72%, 86% 86%, 72% 86%, 72% 100%, 28% 100%, 28% 86%, 14% 86%, 14% 72%, 0 72%, 0 28%, 14% 28%, 14% 14%, 28% 14%);
+  clip-path: polygon(28% 0, 72% 0, 72% 14%, 86% 14%, 86% 28%, 100% 28%, 100% 72%, 86% 72%, 86% 86%, 72% 86%, 72% 100%, 28% 100%, 28% 86%, 14% 86%, 14% 72%, 0 72%, 0% 28%, 14% 28%, 14% 14%, 28% 14%);
 }

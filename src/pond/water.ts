@@ -13,6 +13,7 @@ const fragmentSource = `
 
   uniform vec2 u_resolution;
   uniform float u_time;
+  uniform float u_meadow;
   uniform vec3 u_ripples[${rippleCount}];
 
   vec2 hash(vec2 cell) {
@@ -77,8 +78,19 @@ const fragmentSource = `
     vec3 color = mix(honey, cream, center);
     color -= edge * vec3(0.065, 0.071, 0.064);
     color += sunlight * vec3(0.018, 0.022, 0.027);
-    color = mix(color, vec3(1.0, 0.997, 0.945), light * (1.0 - center * 0.65));
-    color += waveLight * vec3(0.6, 0.8, 1.0);
+    color = mix(color, vec3(1.0, 0.997, 0.945), light * (1.0 - center * 0.65) * (1.0 - u_meadow));
+    color += waveLight * vec3(0.6, 0.8, 1.0) * (1.0 - u_meadow);
+
+    // Sunlit meadow ground illuminated from the top-left sun
+    float sunGlow = exp(-length((uv - vec2(0.08, 0.92)) * aspect) * 1.15);
+    float breeze = sin(position.x * 7.0 + position.y * 4.0 - u_time * 0.75) * 0.5 + 0.5;
+    vec3 meadowShade = vec3(0.54, 0.67, 0.34);
+    vec3 meadowSun = vec3(0.80, 0.87, 0.49);
+    vec3 meadowSky = vec3(0.96, 0.94, 0.68);
+    vec3 meadow = mix(meadowShade, meadowSun, clamp(breeze * 0.38 + sunGlow * 0.72, 0.0, 1.0));
+    meadow = mix(meadow, meadowSky, sunGlow * 0.48);
+    color = mix(color, meadow, u_meadow);
+
     color += (hash(gl_FragCoord.xy).x - 0.5) * 0.012;
     gl_FragColor = vec4(color, 1.0);
   }
@@ -127,6 +139,7 @@ export function createWater(canvas: HTMLCanvasElement) {
 
   const resolution = gl.getUniformLocation(program, 'u_resolution')
   const time = gl.getUniformLocation(program, 'u_time')
+  const meadowLocation = gl.getUniformLocation(program, 'u_meadow')
   const ripples = gl.getUniformLocation(program, 'u_ripples[0]')
 
   return {
@@ -137,8 +150,9 @@ export function createWater(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.uniform2f(resolution, canvas.width, canvas.height)
     },
-    draw(seconds: number, waves: Float32Array) {
+    draw(seconds: number, waves: Float32Array, meadow: number) {
       gl.uniform1f(time, seconds)
+      gl.uniform1f(meadowLocation, meadow)
       gl.uniform3fv(ripples, waves)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },

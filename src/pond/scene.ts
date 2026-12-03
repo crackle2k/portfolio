@@ -1,4 +1,5 @@
 import { createFishSchool, keepPeaReachable, paintPads, type Greeting, type Pea, type Point } from './inhabitants'
+import { paintMeadow, paintSun } from './meadow'
 import { createWater, rippleCount } from './water'
 
 const turn = Math.PI * 2
@@ -102,6 +103,7 @@ export function startPond(
   let previousTime = performance.now()
   let lastRipple: Ripple | undefined
   let pointer: Point | undefined
+  let progress = 0
 
   function draw(timestamp: number) {
     if (!ctx || !overlayCtx) return
@@ -123,14 +125,28 @@ export function startPond(
       rippleUniforms[index * 3 + 2] = ripple ? seconds - ripple.started : 12
     }
 
-    water?.draw(seconds, rippleUniforms)
+    water?.draw(seconds, rippleUniforms, progress)
     ctx.clearRect(0, 0, width, height)
     overlayCtx.clearRect(0, 0, width, height)
-    paintGlints(ctx, width, height, seconds)
-    paintPeas(overlayCtx, peas, moving)
-    school.draw(ctx, overlayCtx, width, height, greeting, pointer, elapsed, peas, moving)
-    paintRipples(ctx, ripples, seconds, Math.min(width, height), Boolean(water))
-    paintPads(ctx, width, height, seconds)
+
+    const pondAlpha = Math.max(0, 1 - progress * 1.45)
+    if (pondAlpha > 0.01) {
+      ctx.save()
+      overlayCtx.save()
+      ctx.globalAlpha = pondAlpha
+      overlayCtx.globalAlpha = pondAlpha
+      paintGlints(ctx, width, height, seconds)
+      paintPeas(overlayCtx, peas, moving)
+      school.draw(ctx, overlayCtx, width, height, greeting, pointer, elapsed, peas, moving)
+      paintRipples(ctx, ripples, seconds, Math.min(width, height), Boolean(water))
+      paintPads(ctx, width, height, seconds)
+      overlayCtx.restore()
+      ctx.restore()
+    }
+
+    paintMeadow(ctx, width, height, seconds, progress, pointer, moving)
+    paintSun(ctx, width, height, seconds, progress, moving)
+
     peas = peas.filter(pea => !pea.eaten)
     if (moving || peas.length) frame = requestAnimationFrame(draw)
   }
@@ -175,11 +191,12 @@ export function startPond(
   }
 
   function disturb(event: PointerEvent) {
-    if (reducedMotion.matches || !event.isPrimary) return
+    if (reducedMotion.matches || !event.isPrimary || !bounds) return
 
     const x = event.clientX - bounds.left
     const y = event.clientY - bounds.top
     pointer = { x, y }
+    if (progress >= 0.65) return
     if (lastRipple && event.type !== 'pointerdown') {
       const elapsed = seconds - lastRipple.started
       if (elapsed < 0.14 || Math.hypot(x - lastRipple.x, y - lastRipple.y) < 26) return
@@ -290,5 +307,12 @@ export function startPond(
     water?.dispose()
   }
 
-  return { dispose, dropPeas }
+  function setProgress(value: number) {
+    const next = Math.max(0, Math.min(1, value))
+    if (next === progress) return
+    progress = next
+    if (reducedMotion.matches) redraw()
+  }
+
+  return { dispose, dropPeas, setProgress }
 }
