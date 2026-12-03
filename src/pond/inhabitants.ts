@@ -183,6 +183,54 @@ function turnTowards(heading: number, dx: number, dy: number, elapsed: number, t
   return heading + clamp(eased, -turnRate * elapsed, turnRate * elapsed)
 }
 
+const fishFrames = 48
+const fishCols = 8
+const fishSpriteScale = 1.5
+const fishBox = { x: -40, y: -34, width: 108, height: 68 }
+const fishCell = { width: Math.round(fishBox.width * fishSpriteScale), height: Math.round(fishBox.height * fishSpriteScale) }
+
+function createSpriteCanvas(width: number, height: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  return ctx ? { canvas, ctx } : null
+}
+
+function bakeFishSheet(colors: string[]) {
+  const rows = Math.ceil(fishFrames / fishCols)
+  const sprite = createSpriteCanvas(fishCols * fishCell.width, rows * fishCell.height)
+  if (!sprite) return null
+
+  const { canvas, ctx } = sprite
+  for (let frame = 0; frame < fishFrames; frame++) {
+    const col = frame % fishCols
+    const row = Math.floor(frame / fishCols)
+    const swim = (frame / fishFrames) * turn
+    ctx.save()
+    ctx.translate(col * fishCell.width - fishBox.x * fishSpriteScale, row * fishCell.height - fishBox.y * fishSpriteScale)
+    ctx.scale(fishSpriteScale, fishSpriteScale)
+    drawFish(ctx, colors, swim)
+    ctx.restore()
+  }
+  return canvas
+}
+
+function bakeShadowSprite() {
+  const sprite = createSpriteCanvas(110, 36)
+  if (!sprite) return null
+
+  const { canvas, ctx } = sprite
+  ctx.translate(55, 18)
+  ctx.scale(55, 18)
+  const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+  shadow.addColorStop(0, 'rgba(101, 73, 29, 0.23)')
+  shadow.addColorStop(1, 'rgba(101, 73, 29, 0)')
+  ctx.fillStyle = shadow
+  ctx.fillRect(-1, -1, 2, 2)
+  return canvas
+}
+
 function paintFish(
   ctx: CanvasRenderingContext2D,
   position: Point,
@@ -190,29 +238,55 @@ function paintFish(
   scale: number,
   colors: string[],
   swim: number,
+  sheet: HTMLCanvasElement | null,
+  shadowSprite: HTMLCanvasElement | null,
 ) {
   ctx.save()
   ctx.translate(position.x + 6 * scale, position.y + 10 * scale)
   ctx.rotate(direction)
-  const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-  shadow.addColorStop(0, 'rgba(101, 73, 29, 0.23)')
-  shadow.addColorStop(1, 'rgba(101, 73, 29, 0)')
-  ctx.scale(55 * scale, 18 * scale)
-  ctx.fillStyle = shadow
-  ctx.fillRect(-1, -1, 2, 2)
+  if (shadowSprite) {
+    ctx.drawImage(shadowSprite, -55 * scale, -18 * scale, 110 * scale, 36 * scale)
+  } else {
+    const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    shadow.addColorStop(0, 'rgba(101, 73, 29, 0.23)')
+    shadow.addColorStop(1, 'rgba(101, 73, 29, 0)')
+    ctx.scale(55 * scale, 18 * scale)
+    ctx.fillStyle = shadow
+    ctx.fillRect(-1, -1, 2, 2)
+  }
   ctx.restore()
 
   ctx.save()
   ctx.translate(position.x, position.y)
   ctx.rotate(direction)
-  ctx.scale(scale, scale)
-  drawFish(ctx, colors, swim)
+  if (sheet) {
+    const phase = ((swim % turn) + turn) % turn
+    const frame = Math.round((phase / turn) * fishFrames) % fishFrames
+    const sx = (frame % fishCols) * fishCell.width
+    const sy = Math.floor(frame / fishCols) * fishCell.height
+    ctx.drawImage(
+      sheet,
+      sx,
+      sy,
+      fishCell.width,
+      fishCell.height,
+      fishBox.x * scale,
+      fishBox.y * scale,
+      fishBox.width * scale,
+      fishBox.height * scale,
+    )
+  } else {
+    ctx.scale(scale, scale)
+    drawFish(ctx, colors, swim)
+  }
   ctx.restore()
 }
 
 export function createFishSchool() {
+  const shadowSprite = bakeShadowSprite()
   const school = fish.map((fish, index) => ({
     fish,
+    sheet: bakeFishSheet(fish.colors),
     angle: fish.phase,
     swim: index * 1.7,
     heading: 0,
@@ -353,7 +427,7 @@ export function createFishSchool() {
         }
         const direction = koi.heading + Math.PI + Math.sin(koi.swim) * 0.042
         const feeding = Boolean(koi.target || koi.returning)
-        paintFish(feeding ? overlayCtx : ctx, next, direction, scale, fish.colors, koi.swim)
+        paintFish(feeding ? overlayCtx : ctx, next, direction, scale, fish.colors, koi.swim, koi.sheet, shadowSprite)
       }
     },
   }
@@ -390,11 +464,22 @@ function leafPath() {
 
 const leaf = leafPath()
 
-function flower(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, rotation: number) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.rotate(rotation)
-  ctx.scale(size, size)
+const padExtent = 1.3
+const padPixelsPerUnit = 80
+const flowerExtent = 1.15
+const flowerPixelsPerUnit = 80
+
+let padSprites: (HTMLCanvasElement | null)[] | undefined
+let flowerSprite: HTMLCanvasElement | null | undefined
+
+function bakeFlowerSprite() {
+  const size = Math.round(flowerExtent * 2 * flowerPixelsPerUnit)
+  const sprite = createSpriteCanvas(size, size)
+  if (!sprite) return null
+
+  const { canvas, ctx } = sprite
+  ctx.translate(size / 2, size / 2)
+  ctx.scale(flowerPixelsPerUnit, flowerPixelsPerUnit)
   for (let tier = 0; tier < 3; tier++) {
     const count = 8 - tier
     const length = 1 - tier * 0.21
@@ -425,57 +510,85 @@ function flower(ctx: CanvasRenderingContext2D, x: number, y: number, size: numbe
     ctx.arc(Math.cos(angle) * 0.125, Math.sin(angle) * 0.125, 0.028, 0, turn)
     ctx.fill()
   }
+  return canvas
+}
+
+function bakePadSprite(variation: number) {
+  const size = Math.round(padExtent * 2 * padPixelsPerUnit)
+  const sprite = createSpriteCanvas(size, size)
+  if (!sprite) return null
+
+  const { canvas, ctx } = sprite
+  ctx.translate(size / 2, size / 2)
+  ctx.scale(padPixelsPerUnit, padPixelsPerUnit)
+
+  ctx.save()
+  ctx.translate(0.025, 0.12)
+  ctx.scale(1.04, 1.06)
+  ctx.fillStyle = 'rgba(81, 72, 26, 0.23)'
+  ctx.fill(leaf)
+  ctx.restore()
+
+  const [light, middle, dark] = leafColors[variation]
+  const color = ctx.createRadialGradient(-0.25, -0.22, 0.06, -0.07, -0.08, 1.27)
+  color.addColorStop(0, light)
+  color.addColorStop(0.58, middle)
+  color.addColorStop(1, dark)
+  ctx.fillStyle = color
+  ctx.fill(leaf)
+  ctx.lineWidth = 0.018
+  ctx.strokeStyle = 'rgba(64, 82, 37, 0.62)'
+  ctx.stroke(leaf)
+
+  ctx.save()
+  ctx.clip(leaf)
+  for (let vein = 0; vein < 13; vein++) {
+    const angle = 0.33 + vein * 0.461
+    const x = Math.cos(angle)
+    const y = Math.sin(angle) * 0.9
+    ctx.beginPath()
+    ctx.moveTo(0.035, 0)
+    ctx.quadraticCurveTo(x * 0.55 - y * 0.12, y * 0.52 + x * 0.085, x * 0.95, y * 0.95)
+    ctx.lineWidth = 0.015
+    ctx.strokeStyle = vein % 2 ? 'rgba(238, 235, 162, 0.24)' : 'rgba(60, 83, 39, 0.24)'
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  ctx.beginPath()
+  ctx.arc(0.042, 0.005, 0.044, 0, turn)
+  ctx.fillStyle = light
+  ctx.fill()
+  return canvas
+}
+
+function flower(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, rotation: number) {
+  if (flowerSprite === undefined) flowerSprite = bakeFlowerSprite()
+  if (!flowerSprite) return
+
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(rotation)
+  const extent = size * flowerExtent
+  ctx.drawImage(flowerSprite, -extent, -extent, extent * 2, extent * 2)
   ctx.restore()
 }
 
 export function paintPads(ctx: CanvasRenderingContext2D, width: number, height: number, time: number) {
+  if (!padSprites) padSprites = leafColors.map((_, variation) => bakePadSprite(variation))
   const scale = Math.min(1.4, Math.max(0.65, Math.min(width, height) / 630))
   pads.forEach(([px, py, radius, rotation, variation], index) => {
+    const sprite = padSprites?.[variation]
+    if (!sprite) return
+
     const x = px * width + Math.sin(time * 0.48 + index) * 2.5 * scale
     const y = py * height + Math.cos(time * 0.39 + index) * 2.5 * scale
     const size = radius * scale
+    const extent = size * padExtent
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(rotation + Math.sin(time * 0.36 + index) * 0.045)
-    ctx.scale(size, size)
-
-    ctx.save()
-    ctx.translate(0.025, 0.12)
-    ctx.scale(1.04, 1.06)
-    ctx.fillStyle = 'rgba(81, 72, 26, 0.23)'
-    ctx.fill(leaf)
-    ctx.restore()
-
-    const [light, middle, dark] = leafColors[variation]
-    const color = ctx.createRadialGradient(-0.25, -0.22, 0.06, -0.07, -0.08, 1.27)
-    color.addColorStop(0, light)
-    color.addColorStop(0.58, middle)
-    color.addColorStop(1, dark)
-    ctx.fillStyle = color
-    ctx.fill(leaf)
-    ctx.lineWidth = 0.018
-    ctx.strokeStyle = 'rgba(64, 82, 37, 0.62)'
-    ctx.stroke(leaf)
-
-    ctx.save()
-    ctx.clip(leaf)
-    for (let vein = 0; vein < 13; vein++) {
-      const angle = 0.33 + vein * 0.461
-      const x = Math.cos(angle)
-      const y = Math.sin(angle) * 0.9
-      ctx.beginPath()
-      ctx.moveTo(0.035, 0)
-      ctx.quadraticCurveTo(x * 0.55 - y * 0.12, y * 0.52 + x * 0.085, x * 0.95, y * 0.95)
-      ctx.lineWidth = 0.015
-      ctx.strokeStyle = vein % 2 ? 'rgba(238, 235, 162, 0.24)' : 'rgba(60, 83, 39, 0.24)'
-      ctx.stroke()
-    }
-    ctx.restore()
-
-    ctx.beginPath()
-    ctx.arc(0.042, 0.005, 0.044, 0, turn)
-    ctx.fillStyle = light
-    ctx.fill()
+    ctx.drawImage(sprite, -extent, -extent, extent * 2, extent * 2)
     ctx.restore()
 
     if (index === 2 || index === 16) {
