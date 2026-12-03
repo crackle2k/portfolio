@@ -127,7 +127,7 @@ function drawFish(ctx: CanvasRenderingContext2D, colors: string[], swim: number)
 
 export type Point = { x: number; y: number }
 export type Greeting = { top: number; bottom: number }
-export type Pea = Point & { age: number; below: boolean; eaten: boolean }
+export type Pea = Point & { age: number; below: boolean; eaten: boolean; gulp: number }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 const largestFish = Math.max(...fish.map(({ size }) => size))
@@ -281,7 +281,8 @@ export function createFishSchool() {
         const retreat = proximity * proximity * (3 - 2 * proximity)
         const orbitSpeed = (1 - retreat * 0.87) * (koi.returning ? 0.45 : 1)
         koi.angle += driftTime * fish.rate * orbitSpeed
-        koi.swim += driftTime * (target ? 3.3 : 4 - retreat * 1.3)
+        const gulping = Boolean(target && target.gulp > 0)
+        koi.swim += driftTime * (gulping ? 2.5 : target ? 3.3 : 4 - retreat * 1.3)
 
         const drift = retreat * (65 + 25 * scale)
         const goalX = awayX / Math.max(distance, 1) * drift
@@ -343,8 +344,11 @@ export function createFishSchool() {
           const across = Math.abs(dx * forwardY - dy * forwardX)
           const withinReach = ahead > 0 && ahead <= 39 * scale && across < Math.max(5, 5 * scale)
           if (withinReach || Math.hypot(dx, dy) < 15 * scale) {
-            target.eaten = true
-            koi.target = undefined
+            target.gulp += elapsed
+            if (target.gulp >= 0.5) {
+              target.eaten = true
+              koi.target = undefined
+            }
           }
         }
         const direction = koi.heading + Math.PI + Math.sin(koi.swim) * 0.042
