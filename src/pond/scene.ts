@@ -50,7 +50,9 @@ function paintGlints(ctx: CanvasRenderingContext2D, width: number, height: numbe
 }
 
 function paintPeas(ctx: CanvasRenderingContext2D, peas: Pea[], moving: boolean) {
-  peas.forEach(({ x, y, age }, index) => {
+  peas.forEach(({ x, y, age, eaten }, index) => {
+    if (eaten) return
+
     const fall = moving ? Math.max(0, 1 - age / 0.28) : 0
     const bob = moving ? Math.sin(age * 4 + index) * 0.7 : 0
     const top = y - 22 * fall + bob
@@ -100,9 +102,8 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
 
     for (const pea of peas) {
       pea.age += elapsed
-      if (pea.age > 30) pea.eaten = true
+      if (pea.age > 60) pea.eaten = true
     }
-
     while (ripples.length && seconds - ripples[0].started >= rippleLife) ripples.shift()
     for (let index = 0; index < rippleCount; index++) {
       const ripple = ripples[index]
@@ -114,11 +115,11 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     water?.draw(seconds, rippleUniforms)
     ctx.clearRect(0, 0, width, height)
     paintGlints(ctx, width, height, seconds)
+    paintPeas(ctx, peas, moving)
     school.draw(ctx, width, height, greeting, pointer, elapsed, peas, moving)
     paintRipples(ctx, ripples, seconds, Math.min(width, height), Boolean(water))
     paintPads(ctx, width, height, seconds)
     peas = peas.filter(pea => !pea.eaten)
-    paintPeas(ctx, peas, moving)
     if (moving || peas.length) frame = requestAnimationFrame(draw)
   }
 

@@ -157,14 +157,20 @@ export function keepPeaReachable(point: Point, width: number, height: number, gr
   }
 }
 
-function moveTowards(from: Point, to: Point, maxStep: number, stopAt = 0): Point {
+function moveTowards(from: Point, to: Point, maxStep: number): Point {
   const dx = to.x - from.x
   const dy = to.y - from.y
   const distance = Math.hypot(dx, dy)
-  if (distance <= stopAt) return from
-  if (!stopAt && distance <= maxStep) return to
-  const step = Math.min(maxStep, distance - stopAt)
-  return { x: from.x + dx * step / distance, y: from.y + dy * step / distance }
+  if (distance <= maxStep) return to
+  return { x: from.x + dx * maxStep / distance, y: from.y + dy * maxStep / distance }
+}
+
+function turnTowards(heading: number, dx: number, dy: number, elapsed: number, turnRate: number) {
+  if (Math.hypot(dx, dy) <= 0.01) return heading
+  const angle = Math.atan2(dy, dx) - heading
+  const turn = Math.atan2(Math.sin(angle), Math.cos(angle))
+  const eased = turn * (1 - Math.exp(-elapsed * 5))
+  return heading + clamp(eased, -turnRate * elapsed, turnRate * elapsed)
 }
 
 function paintFish(
@@ -200,6 +206,7 @@ export function createFishSchool() {
     angle: fish.phase,
     swim: index * 1.7,
     heading: 0,
+    speed: 0,
     position: undefined as Point | undefined,
     offset: { x: 0, y: 0 },
     target: undefined as Pea | undefined,
@@ -210,6 +217,7 @@ export function createFishSchool() {
     resetPositions() {
       for (const koi of school) {
         koi.position = undefined
+        koi.speed = 0
         koi.offset = { x: 0, y: 0 }
         koi.target = undefined
         koi.returning = false
@@ -260,9 +268,9 @@ export function createFishSchool() {
         const range = 86 + 35 * scale
         const proximity = position && pointer ? 1 - clamp(distance / range, 0, 1) : 0
         const retreat = proximity * proximity * (3 - 2 * proximity)
-        const orbitSpeed = 1 - retreat * 0.87
+        const orbitSpeed = (1 - retreat * 0.87) * (koi.returning ? 0.45 : 1)
         koi.angle += driftTime * fish.rate * orbitSpeed
-        koi.swim += target && ambient ? elapsed * 6 : driftTime * (4 - retreat * 1.3)
+        koi.swim += driftTime * (target ? 3.3 : 4 - retreat * 1.3)
 
         const drift = retreat * (65 + 25 * scale)
         const goalX = awayX / Math.max(distance, 1) * drift
@@ -279,24 +287,38 @@ export function createFishSchool() {
         }
         let next = orbit
         if (position && target) {
-          next = moveTowards(position, target, (85 + 38 * scale) * elapsed, 33 * scale)
+          const dx = target.x - position.x
+          const dy = target.y - position.y
+          koi.heading = turnTowards(koi.heading, dx, dy, elapsed, 1.55)
+
+          const distance = Math.hypot(dx, dy)
+          const remaining = Math.max(0, distance - 32 * scale)
+          const forwardX = Math.cos(koi.heading)
+          const forwardY = Math.sin(koi.heading)
+          const alignment = distance ? Math.max(0, (dx * forwardX + dy * forwardY) / distance) : 0
+          const cruise = 35 + 18 * scale
+          const approach = Math.sqrt(Math.min(1, remaining / (35 + 18 * scale)))
+          const desiredSpeed = cruise * approach * alignment ** 2
+          koi.speed += clamp(desiredSpeed - koi.speed, -85 * elapsed, 38 * elapsed)
+          const step = Math.min(remaining, koi.speed * alignment * elapsed)
+          next = {
+            x: clamp(position.x + forwardX * step, left, right),
+            y: clamp(position.y + forwardY * step, top, bottom),
+          }
           koi.returning = true
         } else if (position && koi.returning) {
-          next = moveTowards(position, orbit, (130 + width * 0.045) * driftTime)
+          koi.speed = Math.min(58 + 19 * scale, koi.speed + 38 * driftTime)
+          next = moveTowards(position, orbit, koi.speed * driftTime)
           koi.returning = next !== orbit
+          koi.heading = turnTowards(koi.heading, next.x - position.x, next.y - position.y, elapsed, 1.55)
+        } else if (position) {
+          koi.speed = driftTime ? Math.hypot(next.x - position.x, next.y - position.y) / driftTime : 0
+          koi.heading = turnTowards(koi.heading, next.x - position.x, next.y - position.y, elapsed, 2.8)
         }
 
         if (!position) {
           koi.heading = Math.atan2(verticalRoam * Math.cos(koi.angle) * fish.rate,
             -horizontalRoam * Math.sin(koi.angle) * fish.rate)
-        } else {
-          const dx = (target?.x ?? next.x) - position.x
-          const dy = (target?.y ?? next.y) - position.y
-          if (Math.hypot(dx, dy) > 0.01) {
-            const turnTo = Math.atan2(dy, dx) - koi.heading
-            const shortestTurn = Math.atan2(Math.sin(turnTo), Math.cos(turnTo))
-            koi.heading += shortestTurn * (1 - Math.exp(-elapsed * 5))
-          }
         }
 
         koi.position = next
