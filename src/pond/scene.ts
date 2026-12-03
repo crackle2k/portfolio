@@ -1,4 +1,4 @@
-import { createFishSchool, paintPads, type Point } from './inhabitants'
+import { createFishSchool, keepPeaReachable, paintPads, type Greeting, type Pea, type Point } from './inhabitants'
 import { createWater, rippleCount } from './water'
 
 const turn = Math.PI * 2
@@ -49,6 +49,29 @@ function paintGlints(ctx: CanvasRenderingContext2D, width: number, height: numbe
   }
 }
 
+function paintPeas(ctx: CanvasRenderingContext2D, peas: Pea[], moving: boolean) {
+  peas.forEach(({ x, y, age }, index) => {
+    const fall = moving ? Math.max(0, 1 - age / 0.28) : 0
+    const bob = moving ? Math.sin(age * 4 + index) * 0.7 : 0
+    const top = y - 22 * fall + bob
+    ctx.beginPath()
+    ctx.ellipse(x + 1.5, y + 2, 4, 2.7, 0, 0, turn)
+    ctx.fillStyle = '#63563045'
+    ctx.fill()
+    ctx.beginPath()
+    ctx.ellipse(x, top, 4, 3.6, -0.3, 0, turn)
+    ctx.fillStyle = '#718b3c'
+    ctx.strokeStyle = '#425731'
+    ctx.lineWidth = 0.8
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.ellipse(x - 1, top - 1.1, 1.8, 1, -0.45, 0, turn)
+    ctx.fillStyle = '#b9ce77'
+    ctx.fill()
+  })
+}
+
 export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasElement, heading: HTMLHeadingElement) {
   const ctx = surface.getContext('2d')
   if (!ctx) return
@@ -56,10 +79,11 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const rippleUniforms = new Float32Array(rippleCount * 3)
   const ripples: Ripple[] = []
+  let peas: Pea[] = []
   const school = createFishSchool()
   let water = createWater(waterCanvas)
   let bounds: DOMRect
-  let greeting: { top: number; bottom: number }
+  let greeting: Greeting
   let frame = 0
   let seconds = 0
   let previousTime = performance.now()
@@ -69,10 +93,15 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
   function draw(timestamp: number) {
     if (!ctx) return
     const moving = !reducedMotion.matches
-    const elapsed = moving ? Math.max(0, Math.min(0.05, (timestamp - previousTime) / 1000)) : 0
-    seconds += elapsed
+    const elapsed = Math.max(0, Math.min(0.05, (timestamp - previousTime) / 1000))
+    if (moving) seconds += elapsed
     previousTime = timestamp
     const { width, height } = bounds
+
+    for (const pea of peas) {
+      pea.age += elapsed
+      if (pea.age > 30) pea.eaten = true
+    }
 
     while (ripples.length && seconds - ripples[0].started >= rippleLife) ripples.shift()
     for (let index = 0; index < rippleCount; index++) {
@@ -85,10 +114,12 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     water?.draw(seconds, rippleUniforms)
     ctx.clearRect(0, 0, width, height)
     paintGlints(ctx, width, height, seconds)
-    school.draw(ctx, width, height, greeting, pointer, elapsed)
+    school.draw(ctx, width, height, greeting, pointer, elapsed, peas, moving)
     paintRipples(ctx, ripples, seconds, Math.min(width, height), Boolean(water))
     paintPads(ctx, width, height, seconds)
-    if (moving) frame = requestAnimationFrame(draw)
+    peas = peas.filter(pea => !pea.eaten)
+    paintPeas(ctx, peas, moving)
+    if (moving || peas.length) frame = requestAnimationFrame(draw)
   }
 
   function redraw() {
@@ -102,9 +133,16 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     const nextBounds = surface.getBoundingClientRect()
     const { width, height } = nextBounds
     if (!width || !height) return
+    const oldBounds = bounds
     bounds = nextBounds
     const textBounds = heading.getBoundingClientRect()
     greeting = { top: textBounds.top - bounds.top, bottom: textBounds.bottom - bounds.top }
+    if (oldBounds) {
+      for (const pea of peas) {
+        const point = { x: pea.x * width / oldBounds.width, y: pea.y * height / oldBounds.height }
+        Object.assign(pea, keepPeaReachable(point, width, height, greeting, pea.below))
+      }
+    }
     const scale = Math.min(window.devicePixelRatio || 1, 2, 3200 / Math.max(width, height))
     surface.width = Math.round(width * scale)
     surface.height = Math.round(height * scale)
@@ -128,9 +166,36 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
       if (elapsed < 0.14 || Math.hypot(x - lastRipple.x, y - lastRipple.y) < 26) return
     }
 
-    lastRipple = { x, y, started: seconds }
-    ripples.push(lastRipple)
+    lastRipple = addRipple({ x, y })
+  }
+
+  function addRipple(point: Point) {
+    const ripple = { ...point, started: seconds }
+    ripples.push(ripple)
     if (ripples.length > rippleCount) ripples.shift()
+    return ripple
+  }
+
+  function dropPeas(point: Point) {
+    if (!bounds) return
+    const { left, top, width, height } = bounds
+    const center = { x: point.x - left, y: point.y - top }
+    const below = center.y >= (greeting.top + greeting.bottom) / 2
+    const origin = keepPeaReachable(center, width, height, greeting, below)
+    for (let i = 0; i < 5; i++) {
+      const angle = i * (turn / 5)
+      const distance = 15 + (i % 2) * 12
+      const scatter = { x: origin.x + Math.cos(angle) * distance, y: origin.y + Math.sin(angle) * distance }
+      const position = keepPeaReachable(scatter, width, height, greeting, below)
+      peas.push({ ...position, below, age: -i * 0.045, eaten: false })
+    }
+    while (peas.length > 25) {
+      const oldest = peas.shift()
+      if (oldest) oldest.eaten = true
+    }
+    pointer = undefined
+    if (!reducedMotion.matches) addRipple(origin)
+    redraw()
   }
 
   function updateMotion() {
@@ -177,7 +242,7 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
   waterCanvas.addEventListener('webglcontextrestored', restoreWater)
   resize()
 
-  return () => {
+  function dispose() {
     cancelAnimationFrame(frame)
     observer.disconnect()
     reducedMotion.removeEventListener('change', updateMotion)
@@ -191,4 +256,6 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     waterCanvas.removeEventListener('webglcontextrestored', restoreWater)
     water?.dispose()
   }
+
+  return { dispose, dropPeas }
 }

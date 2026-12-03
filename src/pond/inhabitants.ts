@@ -126,8 +126,46 @@ function drawFish(ctx: CanvasRenderingContext2D, colors: string[], swim: number)
 }
 
 export type Point = { x: number; y: number }
+export type Greeting = { top: number; bottom: number }
+export type Pea = Point & { age: number; below: boolean; eaten: boolean }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+const largestFish = Math.max(...fish.map(({ size }) => size))
+
+function fishScale(width: number, height: number, greeting: Greeting, size: number) {
+  const usualScale = clamp(Math.min(width, height) / 585, 0.66, 1.52) * size
+  return Math.max(0, Math.min(usualScale, (Math.min(greeting.top, height - greeting.bottom) - 8) / 162))
+}
+
+function swimmingBounds(width: number, height: number, greeting: Greeting, below: boolean, scale: number) {
+  // Leave room for the entire fish, including the tail at full extension.
+  const radius = 75 * scale
+  const margin = Math.min(width * 0.27, radius * 0.7)
+  return {
+    left: margin,
+    right: width - margin,
+    top: (below ? greeting.bottom + 8 : 0) + radius,
+    bottom: (below ? height : greeting.top - 8) - radius,
+  }
+}
+
+export function keepPeaReachable(point: Point, width: number, height: number, greeting: Greeting, below: boolean) {
+  const bounds = swimmingBounds(width, height, greeting, below, fishScale(width, height, greeting, largestFish))
+  return {
+    x: clamp(point.x, bounds.left, bounds.right),
+    y: clamp(point.y, bounds.top, bounds.bottom),
+  }
+}
+
+function moveTowards(from: Point, to: Point, maxStep: number, stopAt = 0): Point {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const distance = Math.hypot(dx, dy)
+  if (distance <= stopAt) return from
+  if (!stopAt && distance <= maxStep) return to
+  const step = Math.min(maxStep, distance - stopAt)
+  return { x: from.x + dx * step / distance, y: from.y + dy * step / distance }
+}
 
 function paintFish(
   ctx: CanvasRenderingContext2D,
@@ -164,6 +202,8 @@ export function createFishSchool() {
     heading: 0,
     position: undefined as Point | undefined,
     offset: { x: 0, y: 0 },
+    target: undefined as Pea | undefined,
+    returning: false,
   }))
 
   return {
@@ -171,32 +211,49 @@ export function createFishSchool() {
       for (const koi of school) {
         koi.position = undefined
         koi.offset = { x: 0, y: 0 }
+        koi.target = undefined
+        koi.returning = false
       }
     },
     draw(
       ctx: CanvasRenderingContext2D,
       width: number,
       height: number,
-      greeting: { top: number; bottom: number },
+      greeting: Greeting,
       pointer: Point | undefined,
       elapsed: number,
+      peas: Pea[] = [],
+      ambient = true,
     ) {
-      const clearance = 8
-      const space = Math.min(greeting.top, height - greeting.bottom)
+      const claimed = new Set<Pea>()
+      for (const { target } of school) {
+        if (target && !target.eaten) claimed.add(target)
+      }
       for (const koi of school) {
         const { fish, position } = koi
-        // Leave room for the entire fish, including the tail at full extension.
-        const usualScale = clamp(Math.min(width, height) / 585, 0.66, 1.52) * fish.size
-        const scale = Math.min(usualScale, (space - clearance) / 162)
+        const scale = fishScale(width, height, greeting, fish.size)
         if (scale <= 0) continue
 
-        const radius = 75 * scale
         const below = fish.y > 0.5
-        const top = (below ? greeting.bottom + clearance : 0) + radius
-        const bottom = (below ? height : greeting.top - clearance) - radius
+        const { left, right, top, bottom } = swimmingBounds(width, height, greeting, below, scale)
         const verticalRoam = Math.min(fish.roamY * height, (bottom - top) * 0.43)
         const centerY = clamp(fish.y * height, top + verticalRoam, bottom - verticalRoam)
 
+        if (koi.target?.eaten) koi.target = undefined
+        if (!koi.target && position) {
+          let closest = Infinity
+          for (const pea of peas) {
+            if (pea.below !== below || pea.age < 0.3 || pea.eaten || claimed.has(pea)) continue
+            const distance = Math.hypot(pea.x - position.x, pea.y - position.y)
+            if (distance < closest) {
+              koi.target = pea
+              closest = distance
+            }
+          }
+          if (koi.target) claimed.add(koi.target)
+        }
+        const target = koi.target
+        const driftTime = ambient ? elapsed : 0
         const awayX = position && pointer ? position.x - pointer.x : 0
         const awayY = position && pointer ? position.y - pointer.y : 0
         const distance = Math.hypot(awayX, awayY)
@@ -204,30 +261,37 @@ export function createFishSchool() {
         const proximity = position && pointer ? 1 - clamp(distance / range, 0, 1) : 0
         const retreat = proximity * proximity * (3 - 2 * proximity)
         const orbitSpeed = 1 - retreat * 0.87
-        koi.angle += elapsed * fish.rate * orbitSpeed
-        koi.swim += elapsed * (4 - retreat * 1.3)
+        koi.angle += driftTime * fish.rate * orbitSpeed
+        koi.swim += target && ambient ? elapsed * 6 : driftTime * (4 - retreat * 1.3)
 
         const drift = retreat * (65 + 25 * scale)
         const goalX = awayX / Math.max(distance, 1) * drift
         const goalY = awayY / Math.max(distance, 1) * drift
-        const easing = 1 - Math.exp(-elapsed * 2)
-        koi.offset.x += clamp((goalX - koi.offset.x) * easing, -31 * elapsed, 31 * elapsed)
-        koi.offset.y += clamp((goalY - koi.offset.y) * easing, -31 * elapsed, 31 * elapsed)
+        const easing = 1 - Math.exp(-driftTime * 2)
+        koi.offset.x += clamp((goalX - koi.offset.x) * easing, -31 * driftTime, 31 * driftTime)
+        koi.offset.y += clamp((goalY - koi.offset.y) * easing, -31 * driftTime, 31 * driftTime)
 
-        const horizontalMargin = Math.min(width * 0.27, radius * 0.7)
-        const horizontalRoam = Math.min(fish.roamX * width, width / 2 - horizontalMargin)
-        const centerX = clamp(fish.x * width, horizontalMargin + horizontalRoam, width - horizontalMargin - horizontalRoam)
-        const next = {
-          x: clamp(centerX + horizontalRoam * Math.cos(koi.angle) + koi.offset.x, horizontalMargin, width - horizontalMargin),
+        const horizontalRoam = Math.min(fish.roamX * width, (right - left) / 2)
+        const centerX = clamp(fish.x * width, left + horizontalRoam, right - horizontalRoam)
+        const orbit = {
+          x: clamp(centerX + horizontalRoam * Math.cos(koi.angle) + koi.offset.x, left, right),
           y: clamp(centerY + verticalRoam * Math.sin(koi.angle) + koi.offset.y, top, bottom),
+        }
+        let next = orbit
+        if (position && target) {
+          next = moveTowards(position, target, (85 + 38 * scale) * elapsed, 33 * scale)
+          koi.returning = true
+        } else if (position && koi.returning) {
+          next = moveTowards(position, orbit, (130 + width * 0.045) * driftTime)
+          koi.returning = next !== orbit
         }
 
         if (!position) {
           koi.heading = Math.atan2(verticalRoam * Math.cos(koi.angle) * fish.rate,
             -horizontalRoam * Math.sin(koi.angle) * fish.rate)
         } else {
-          const dx = next.x - position.x
-          const dy = next.y - position.y
+          const dx = (target?.x ?? next.x) - position.x
+          const dy = (target?.y ?? next.y) - position.y
           if (Math.hypot(dx, dy) > 0.01) {
             const turnTo = Math.atan2(dy, dx) - koi.heading
             const shortestTurn = Math.atan2(Math.sin(turnTo), Math.cos(turnTo))
@@ -236,6 +300,19 @@ export function createFishSchool() {
         }
 
         koi.position = next
+        if (target) {
+          const dx = target.x - next.x
+          const dy = target.y - next.y
+          const forwardX = Math.cos(koi.heading)
+          const forwardY = Math.sin(koi.heading)
+          const ahead = dx * forwardX + dy * forwardY
+          const across = Math.abs(dx * forwardY - dy * forwardX)
+          const withinReach = ahead > 0 && ahead <= 39 * scale && across < Math.max(5, 5 * scale)
+          if (withinReach || Math.hypot(dx, dy) < 15 * scale) {
+            target.eaten = true
+            koi.target = undefined
+          }
+        }
         const direction = koi.heading + Math.PI + Math.sin(koi.swim) * 0.042
         paintFish(ctx, next, direction, scale, fish.colors, koi.swim)
       }

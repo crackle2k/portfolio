@@ -37,8 +37,47 @@ h1 {
   max-width: 90%;
   margin: 0;
   color: #10100e;
-  font: 400 clamp(2.5rem, min(9vw, 16svh), 9rem)/0.9 'Instrument Serif', Georgia, serif;
+  font: 400 clamp(2rem, min(7.5vw, 13svh), 7.5rem)/0.9 'Instrument Serif', Georgia, serif;
   letter-spacing: -0.042em;
   text-align: center;
   text-wrap: balance;
+}
+
+.pond:focus-visible {
+  outline: 2px solid #585c38;
+  outline-offset: -4px;
+}
+
+.pond-menu {
+  position: fixed;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.8rem 0.5rem 0.65rem;
+  border: 2px solid #54452f;
+  background: #fff2be;
+  box-shadow: inset 0 0 0 2px #dfb972, 3px 3px 0 #54452f78;
+  color: #342a21;
+  cursor: pointer;
+  font: 700 0.85rem/1.2 'Courier New', monospace;
+  white-space: nowrap;
+}
+
+.pond-menu:hover,
+.pond-menu:focus-visible {
+  background: #ffe197;
+}
+
+.pond-menu:focus-visible {
+  outline: 2px dashed #54452f;
+  outline-offset: -5px;
+}
+
+.pea-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  background: #64813d;
+  box-shadow: inset 3px 3px #9fb95e, inset -3px -3px #486137;
+  clip-path: polygon(28% 0, 72% 0, 72% 14%, 86% 14%, 86% 28%, 100% 28%, 100% 72%, 86% 72%, 86% 86%, 72% 86%, 72% 100%, 28% 100%, 28% 86%, 14% 86%, 14% 72%, 0 72%, 0 28%, 14% 28%, 14% 14%, 28% 14%);
 }
