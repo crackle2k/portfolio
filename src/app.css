@@ -32,6 +32,10 @@ body {
   pointer-events: none;
 }
 
+.pond-overlay {
+  z-index: 2;
+}
+
 h1 {
   z-index: 1;
   max-width: 90%;
@@ -50,7 +54,7 @@ h1 {
 
 .pond-menu {
   position: fixed;
-  z-index: 2;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;

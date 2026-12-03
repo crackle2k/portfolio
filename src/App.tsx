@@ -6,14 +6,15 @@ export default function App() {
   const pond = useRef<HTMLElement>(null)
   const water = useRef<HTMLCanvasElement>(null)
   const surface = useRef<HTMLCanvasElement>(null)
+  const overlay = useRef<HTMLCanvasElement>(null)
   const greeting = useRef<HTMLHeadingElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const dropPeas = useRef<((point: Point) => void) | null>(null)
   const [menu, setMenu] = useState<Point | null>(null)
 
   useEffect(() => {
-    if (!water.current || !surface.current || !greeting.current) return
-    const scene = startPond(water.current, surface.current, greeting.current)
+    if (!water.current || !surface.current || !overlay.current || !greeting.current) return
+    const scene = startPond(water.current, surface.current, overlay.current, greeting.current)
     if (!scene) return
     dropPeas.current = scene.dropPeas
     return () => {
@@ -66,6 +67,7 @@ export default function App() {
       <canvas className="pond-layer" ref={water} aria-hidden="true" />
       <canvas className="pond-layer" ref={surface} aria-hidden="true" />
       <h1 ref={greeting}>hi, i'm dinesh.</h1>
+      <canvas className="pond-layer pond-overlay" ref={overlay} aria-hidden="true" />
       {menu && (
         <button className="pond-menu" type="button" ref={menuButton} onClick={feed} onBlur={() => setMenu(null)}>
           <span className="pea-icon" aria-hidden="true" />

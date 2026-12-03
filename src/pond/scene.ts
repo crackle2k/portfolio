@@ -74,9 +74,15 @@ function paintPeas(ctx: CanvasRenderingContext2D, peas: Pea[], moving: boolean) 
   })
 }
 
-export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasElement, heading: HTMLHeadingElement) {
+export function startPond(
+  waterCanvas: HTMLCanvasElement,
+  surface: HTMLCanvasElement,
+  overlay: HTMLCanvasElement,
+  heading: HTMLHeadingElement,
+) {
   const ctx = surface.getContext('2d')
-  if (!ctx) return
+  const overlayCtx = overlay.getContext('2d')
+  if (!ctx || !overlayCtx) return
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const rippleUniforms = new Float32Array(rippleCount * 3)
@@ -93,7 +99,7 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
   let pointer: Point | undefined
 
   function draw(timestamp: number) {
-    if (!ctx) return
+    if (!ctx || !overlayCtx) return
     const moving = !reducedMotion.matches
     const elapsed = Math.max(0, Math.min(0.05, (timestamp - previousTime) / 1000))
     if (moving) seconds += elapsed
@@ -114,9 +120,10 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
 
     water?.draw(seconds, rippleUniforms)
     ctx.clearRect(0, 0, width, height)
+    overlayCtx.clearRect(0, 0, width, height)
     paintGlints(ctx, width, height, seconds)
-    paintPeas(ctx, peas, moving)
-    school.draw(ctx, width, height, greeting, pointer, elapsed, peas, moving)
+    paintPeas(overlayCtx, peas, moving)
+    school.draw(ctx, overlayCtx, width, height, greeting, pointer, elapsed, peas, moving)
     paintRipples(ctx, ripples, seconds, Math.min(width, height), Boolean(water))
     paintPads(ctx, width, height, seconds)
     peas = peas.filter(pea => !pea.eaten)
@@ -130,7 +137,7 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
   }
 
   function resize() {
-    if (!ctx) return
+    if (!ctx || !overlayCtx) return
     const nextBounds = surface.getBoundingClientRect()
     const { width, height } = nextBounds
     if (!width || !height) return
@@ -139,15 +146,21 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     const textBounds = heading.getBoundingClientRect()
     greeting = { top: textBounds.top - bounds.top, bottom: textBounds.bottom - bounds.top }
     if (oldBounds) {
+      const textMid = (greeting.top + greeting.bottom) / 2
       for (const pea of peas) {
         const point = { x: pea.x * width / oldBounds.width, y: pea.y * height / oldBounds.height }
-        Object.assign(pea, keepPeaReachable(point, width, height, greeting, pea.below))
+        Object.assign(pea, keepPeaReachable(point, width, height, greeting))
+        pea.below = pea.y >= textMid
       }
     }
     const scale = Math.min(window.devicePixelRatio || 1, 2, 3200 / Math.max(width, height))
     surface.width = Math.round(width * scale)
     surface.height = Math.round(height * scale)
-    ctx.setTransform(surface.width / width, 0, 0, surface.height / height, 0, 0)
+    overlay.width = surface.width
+    overlay.height = surface.height
+    const transform = surface.width / width
+    ctx.setTransform(transform, 0, 0, surface.height / height, 0, 0)
+    overlayCtx.setTransform(transform, 0, 0, surface.height / height, 0, 0)
     water?.resize(width, height)
     ripples.length = 0
     lastRipple = undefined
@@ -181,14 +194,27 @@ export function startPond(waterCanvas: HTMLCanvasElement, surface: HTMLCanvasEle
     if (!bounds) return
     const { left, top, width, height } = bounds
     const center = { x: point.x - left, y: point.y - top }
-    const below = center.y >= (greeting.top + greeting.bottom) / 2
-    const origin = keepPeaReachable(center, width, height, greeting, below)
-    for (let i = 0; i < 5; i++) {
-      const angle = i * (turn / 5)
-      const distance = 15 + (i % 2) * 12
-      const scatter = { x: origin.x + Math.cos(angle) * distance, y: origin.y + Math.sin(angle) * distance }
-      const position = keepPeaReachable(scatter, width, height, greeting, below)
-      peas.push({ ...position, below, age: -i * 0.045, eaten: false })
+    const origin = keepPeaReachable(center, width, height, greeting)
+    const count = 3 + Math.floor(Math.random() * 6)
+    const spread = 18 + Math.random() * 24
+    const dropped: Point[] = []
+    const textMid = (greeting.top + greeting.bottom) / 2
+    for (let i = 0; i < count; i++) {
+      let position = origin
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const angle = Math.random() * turn
+        const distance = Math.sqrt(Math.random()) * spread
+        const scatter = { x: origin.x + Math.cos(angle) * distance, y: origin.y + Math.sin(angle) * distance }
+        position = keepPeaReachable(scatter, width, height, greeting)
+        if (dropped.every(other => Math.hypot(position.x - other.x, position.y - other.y) >= 10)) break
+      }
+      dropped.push(position)
+      peas.push({
+        ...position,
+        below: position.y >= textMid,
+        age: -i * (0.03 + Math.random() * 0.03),
+        eaten: false,
+      })
     }
     while (peas.length > 25) {
       const oldest = peas.shift()

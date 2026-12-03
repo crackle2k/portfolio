@@ -137,20 +137,30 @@ function fishScale(width: number, height: number, greeting: Greeting, size: numb
   return Math.max(0, Math.min(usualScale, (Math.min(greeting.top, height - greeting.bottom) - 8) / 162))
 }
 
-function swimmingBounds(width: number, height: number, greeting: Greeting, below: boolean, scale: number) {
+function pondBounds(width: number, height: number, scale: number) {
   // Leave room for the entire fish, including the tail at full extension.
   const radius = 75 * scale
   const margin = Math.min(width * 0.27, radius * 0.7)
   return {
     left: margin,
     right: width - margin,
-    top: (below ? greeting.bottom + 8 : 0) + radius,
-    bottom: (below ? height : greeting.top - 8) - radius,
+    top: radius,
+    bottom: height - radius,
   }
 }
 
-export function keepPeaReachable(point: Point, width: number, height: number, greeting: Greeting, below: boolean) {
-  const bounds = swimmingBounds(width, height, greeting, below, fishScale(width, height, greeting, largestFish))
+function swimmingBounds(width: number, height: number, greeting: Greeting, below: boolean, scale: number) {
+  const bounds = pondBounds(width, height, scale)
+  const radius = 75 * scale
+  return {
+    ...bounds,
+    top: below ? greeting.bottom + 8 + radius : bounds.top,
+    bottom: below ? bounds.bottom : greeting.top - 8 - radius,
+  }
+}
+
+export function keepPeaReachable(point: Point, width: number, height: number, greeting: Greeting) {
+  const bounds = pondBounds(width, height, fishScale(width, height, greeting, largestFish))
   return {
     x: clamp(point.x, bounds.left, bounds.right),
     y: clamp(point.y, bounds.top, bounds.bottom),
@@ -225,6 +235,7 @@ export function createFishSchool() {
     },
     draw(
       ctx: CanvasRenderingContext2D,
+      overlayCtx: CanvasRenderingContext2D,
       width: number,
       height: number,
       greeting: Greeting,
@@ -301,9 +312,10 @@ export function createFishSchool() {
           const desiredSpeed = cruise * approach * alignment ** 2
           koi.speed += clamp(desiredSpeed - koi.speed, -85 * elapsed, 38 * elapsed)
           const step = Math.min(remaining, koi.speed * alignment * elapsed)
+          const feedBounds = pondBounds(width, height, scale)
           next = {
-            x: clamp(position.x + forwardX * step, left, right),
-            y: clamp(position.y + forwardY * step, top, bottom),
+            x: clamp(position.x + forwardX * step, feedBounds.left, feedBounds.right),
+            y: clamp(position.y + forwardY * step, feedBounds.top, feedBounds.bottom),
           }
           koi.returning = true
         } else if (position && koi.returning) {
@@ -336,7 +348,8 @@ export function createFishSchool() {
           }
         }
         const direction = koi.heading + Math.PI + Math.sin(koi.swim) * 0.042
-        paintFish(ctx, next, direction, scale, fish.colors, koi.swim)
+        const feeding = Boolean(koi.target || koi.returning)
+        paintFish(feeding ? overlayCtx : ctx, next, direction, scale, fish.colors, koi.swim)
       }
     },
   }
