@@ -50,27 +50,32 @@ function paintGlints(ctx: CanvasRenderingContext2D, width: number, height: numbe
 }
 
 function paintPeas(ctx: CanvasRenderingContext2D, peas: Pea[], moving: boolean) {
-  peas.forEach(({ x, y, age, eaten }, index) => {
+  peas.forEach(({ x, y, age, eaten, gulp }, index) => {
     if (eaten) return
 
     const fall = moving ? Math.max(0, 1 - age / 0.28) : 0
     const bob = moving ? Math.sin(age * 4 + index) * 0.7 : 0
-    const top = y - 22 * fall + bob
+    const swallow = Math.min(1, gulp / 0.5)
+    const size = 1 - swallow * 0.65
+    const top = y - 22 * fall + bob + swallow * 2.5
+    ctx.save()
+    ctx.globalAlpha = 1 - swallow * 0.85
     ctx.beginPath()
-    ctx.ellipse(x + 1.5, y + 2, 4, 2.7, 0, 0, turn)
+    ctx.ellipse(x + 1.5, y + 2, 4 * size, 2.7 * size, 0, 0, turn)
     ctx.fillStyle = '#63563045'
     ctx.fill()
     ctx.beginPath()
-    ctx.ellipse(x, top, 4, 3.6, -0.3, 0, turn)
+    ctx.ellipse(x, top, 4 * size, 3.6 * size, -0.3, 0, turn)
     ctx.fillStyle = '#718b3c'
     ctx.strokeStyle = '#425731'
-    ctx.lineWidth = 0.8
+    ctx.lineWidth = 0.8 * size
     ctx.fill()
     ctx.stroke()
     ctx.beginPath()
-    ctx.ellipse(x - 1, top - 1.1, 1.8, 1, -0.45, 0, turn)
+    ctx.ellipse(x - 1 * size, top - 1.1 * size, 1.8 * size, 1 * size, -0.45, 0, turn)
     ctx.fillStyle = '#b9ce77'
     ctx.fill()
+    ctx.restore()
   })
 }
 
@@ -214,6 +219,7 @@ export function startPond(
         below: position.y >= textMid,
         age: -i * (0.03 + Math.random() * 0.03),
         eaten: false,
+        gulp: 0,
       })
     }
     while (peas.length > 25) {
