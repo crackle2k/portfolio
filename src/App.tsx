@@ -1,49 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { startPond } from './pond/scene'
 import type { Point } from './pond/inhabitants'
-
-type AboutPiece = {
-  id: string
-  label?: string
-  heading?: string
-  body: string
-  align: 'left' | 'right' | 'center'
-}
-
-const aboutPieces: AboutPiece[] = [
-  {
-    id: 'intro',
-    label: 'about me',
-    heading: 'building small, thoughtful corners of the web.',
-    body: "i'm a software engineer who loves crafting interfaces that feel alive — where code, motion, and quiet visual detail meet.",
-    align: 'left',
-  },
-  {
-    id: 'craft',
-    label: 'craft',
-    body: 'drawn to creative coding, shaders, and the tiny interactions that make a digital space feel tactile and human.',
-    align: 'right',
-  },
-  {
-    id: 'outside',
-    label: 'away from the screen',
-    body: 'usually out wandering trails, sketching half-formed ideas, tinkering with side projects, or hunting down good tea.',
-    align: 'left',
-  },
-  {
-    id: 'closing',
-    heading: 'always curious, always making.',
-    body: 'thanks for stopping by the pond and staying for the meadow.',
-    align: 'center',
-  },
-]
+import { socialLinks } from './socialLinks'
 
 type ProjectItem = {
   id: string
   title: string
-  tag: string
-  description: string
-  stack: string[]
+  tag?: string
+  description?: string
+  stack?: string[]
   href?: string
 }
 
@@ -56,30 +21,9 @@ const projects: ProjectItem[] = [
       'an interactive top-down pond with custom caustic shaders, steering-behavior koi, and scroll-driven world transitions.',
     stack: ['TypeScript', 'WebGL', 'Canvas 2D', 'React'],
   },
-  {
-    id: 'project-two',
-    title: 'spores & shaders',
-    tag: 'creative coding',
-    description:
-      'a placeholder slot for your next favorite build — swap in a project title, short story, and live link.',
-    stack: ['GLSL', 'Motion', 'Web Audio'],
-  },
-  {
-    id: 'project-three',
-    title: 'nightwatch tools',
-    tag: 'developer tooling',
-    description:
-      'clean utilities and small experiments built to make everyday engineering workflows a little calmer.',
-    stack: ['Node', 'TypeScript', 'CLI'],
-  },
-  {
-    id: 'project-four',
-    title: 'field notes',
-    tag: 'side project',
-    description:
-      'an evolving collection of prototypes, sketches, and weekend rabbit holes worth sharing.',
-    stack: ['React', 'CSS', 'Vite'],
-  },
+  { id: 'project-two', title: 'add text here' },
+  { id: 'project-three', title: 'add text here' },
+  { id: 'project-four', title: 'add text here' },
 ]
 
 export default function App() {
@@ -234,42 +178,83 @@ export default function App() {
         </p>
       </section>
 
-      <section className="about" aria-label="About me">
-        {aboutPieces.map(piece => (
-          <article
-            key={piece.id}
-            data-piece-id={piece.id}
-            className={`about-piece about-${piece.align}${visiblePieces[piece.id] ? ' is-visible' : ''}`}
-          >
-            {piece.label && <span className="about-label">{piece.label}</span>}
-            {piece.heading && <h2>{piece.heading}</h2>}
-            <p>{piece.body}</p>
-          </article>
-        ))}
-      </section>
+      <div className="meadow">
+        <section className="about" aria-labelledby="about-heading">
+          <header>
+            <h2 id="about-heading">about me</h2>
+            <p>add text here</p>
+          </header>
+
+          <section className="about-entry">
+            <h3 className="meadow-label">craft</h3>
+            <p>add text here</p>
+          </section>
+
+          <section className="about-entry">
+            <h3 className="meadow-label">away from the screen</h3>
+            <p>add text here</p>
+          </section>
+
+          <footer className="about-entry">
+            <p>add text here</p>
+          </footer>
+        </section>
+
+        <aside className="socials" aria-labelledby="socials-heading">
+          <h2 id="socials-heading">find me elsewhere</h2>
+          <ul className="social-list" role="list">
+            {socialLinks.map(({ name, href, mark: [width, height, , , paths] }) => {
+              const label = (
+                <span className="social-label">
+                  <svg className="social-logo" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+                    {[paths].flat().map(path => <path key={path} d={path} />)}
+                  </svg>
+                  {name}
+                </span>
+              )
+
+              return (
+                <li key={name}>
+                  {href ? (
+                    <a href={href}>
+                      {label}<span aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    <span className="social-unlinked">
+                      {label}<span aria-hidden="true">—</span>
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </aside>
+      </div>
 
       <section ref={projectsSection} className="projects" aria-label="Projects">
         <header
           data-piece-id="projects-header"
           className={`projects-header${visiblePieces['projects-header'] ? ' is-visible' : ''}`}
         >
-          <span className="projects-label">after sundown · projects</span>
-          <h2>things i&apos;ve built in the dark ages.</h2>
-          <p>when the sun goes out, the mushrooms wake up. here are a few things i&apos;ve been tinkering on.</p>
+          <span className="projects-label">after sundown</span>
+          <h2>projects</h2>
+          <p>add text here</p>
         </header>
 
         <div className="project-grid">
           {projects.map(project => {
             const cardBody = (
               <>
-                <span className="project-tag">{project.tag}</span>
+                {project.tag && <span className="project-tag">{project.tag}</span>}
                 <h3>{project.title}</h3>
-                <p>{project.description}</p>
-                <ul className="project-stack">
-                  {project.stack.map(item => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
+                {project.description && <p>{project.description}</p>}
+                {project.stack && (
+                  <ul className="project-stack">
+                    {project.stack.map(item => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                )}
               </>
             )
 

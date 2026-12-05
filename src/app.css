@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Schoolbell&display=swap');
 
 :root {
   color-scheme: light;
@@ -99,70 +99,131 @@ h1 {
   pointer-events: none;
 }
 
-.about {
+.meadow {
+  --paper: #faf5df;
+  --ink: #24301b;
+  --rule: #737c4c;
+  --fine-rule: #c8c8a2;
   position: relative;
   z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(6rem, 18vh, 11rem);
-  max-width: 62rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  max-width: 68rem;
   margin: 0 auto;
-  padding: clamp(18vh, 26vh, 32vh) clamp(1.5rem, 6vw, 4rem) clamp(18vh, 24vh, 28vh);
+  padding: clamp(4rem, 16vh, 10rem) clamp(1.25rem, 6vw, 4rem) clamp(5rem, 17vh, 11rem);
+  font-family: 'Schoolbell', 'Comic Sans MS', cursive;
 }
 
-.about-piece {
-  max-width: min(32rem, 100%);
-  padding: 1.5rem 1.85rem;
-  border-radius: 18px;
-  background: rgba(255, 251, 232, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 12px 36px rgba(56, 72, 28, 0.12), inset 0 0 0 1px rgba(255, 255, 244, 0.65);
-  color: #182012;
-  opacity: 0;
-  transform: translateY(26px);
-  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+.about,
+.socials {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
 }
 
-.about-piece.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+.about {
+  padding: clamp(1.5rem, 4vw, 3.5rem);
 }
 
-.about-left {
-  align-self: flex-start;
+.about-entry {
+  margin-top: clamp(1.25rem, 2.6vw, 2rem);
+  padding-top: clamp(1.25rem, 2.6vw, 2rem);
+  border-top: 1px solid var(--fine-rule);
 }
 
-.about-right {
-  align-self: flex-end;
+.meadow-label {
+  margin: 0 0 0.35rem;
+  color: #4b5e31;
+  font-size: 1.2rem;
+  font-weight: 400;
+  line-height: 1.2;
 }
 
-.about-center {
-  align-self: center;
-  text-align: center;
+.about h2 {
+  margin: 0 0 0.5rem;
+  color: #1a2614;
+  font-size: clamp(2.5rem, 5vw, 4.25rem);
+  font-weight: 400;
+  line-height: 1.05;
 }
 
-.about-label {
-  display: inline-block;
-  margin-bottom: 0.55rem;
-  color: #4f642c;
-  font: 700 0.78rem/1 'Courier New', monospace;
-  letter-spacing: 0.14em;
-  text-transform: lowercase;
-}
-
-.about-piece h2 {
-  margin: 0 0 0.65rem;
-  color: #131a0d;
-  font: 400 clamp(1.75rem, 3.6vw, 2.65rem)/1.05 'Instrument Serif', Georgia, serif;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-
-.about-piece p {
+.about p {
   margin: 0;
-  color: #24301b;
-  font: 400 clamp(1rem, 1.35vw, 1.15rem)/1.65 Georgia, serif;
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  line-height: 1.5;
+}
+
+.socials h2 {
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  background: #343f24;
+  color: var(--paper);
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.social-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.social-list li + li {
+  border-top: 1px solid var(--fine-rule);
+}
+
+.social-list a,
+.social-unlinked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.65rem 1.25rem;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.social-label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.social-logo {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: currentColor;
+}
+
+.social-list a {
+  color: #32491f;
+  text-underline-offset: 0.2em;
+}
+
+.social-list a:hover,
+.social-list a:focus-visible {
+  background: #e8ecc6;
+}
+
+.social-list a:focus-visible {
+  outline: 2px solid #32491f;
+  outline-offset: -3px;
+}
+
+.social-unlinked {
+  color: #5e644c;
+}
+
+@media (max-width: 48rem) {
+  .meadow {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .projects {
@@ -290,7 +351,6 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .about-piece,
   .projects-header,
   .project-card {
     opacity: 1;
